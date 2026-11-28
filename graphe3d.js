@@ -184,6 +184,21 @@ async function construire(cfg) {
     '2k_makemake_fictional.jpg', '2k_ceres_fictional.jpg', '2k_haumea_fictional.jpg', '2k_eris_fictional.jpg', '2k_moon.jpg'];
   const texImg = {}; const imgPlanete = (k) => { const nom = PLANETES_IMG[k % PLANETES_IMG.length]; return texImg[nom] || (texImg[nom] = img(nom)); };
   let texAnneauImg = null;
+  // harmonisation : la photo est passée en niveaux de gris puis recolorée dans la teinte du semestre
+  // (ombres = couleur sombre, lumières = couleur claire), le relief et les détails sont conservés
+  const cacheTeinte = new Map();
+  function teinte(t, col) {
+    const cle = t.uuid + col.getHexString(); if (cacheTeinte.has(cle)) return cacheTeinte.get(cle);
+    const im = t.image, W = im.width, H = im.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, W, H), D = d.data; let mn = 255, mx = 0;
+    for (let k = 0; k < D.length; k += 16) { const l = .3 * D[k] + .59 * D[k + 1] + .11 * D[k + 2]; if (l < mn) mn = l; if (l > mx) mx = l; }
+    const fonce = col.clone().multiplyScalar(.18), moyen = col.clone(), clair = col.clone().lerp(new THREE.Color('#ffffff'), .75), c = new THREE.Color();
+    for (let k = 0; k < D.length; k += 4) { let l = (.3 * D[k] + .59 * D[k + 1] + .11 * D[k + 2] - mn) / Math.max(1, mx - mn);
+      if (l < .55) c.copy(fonce).lerp(moyen, l / .55); else c.copy(moyen).lerp(clair, (l - .55) / .45);
+      // on garde un soupçon de la couleur d'origine pour la variété
+      D[k] = c.r * 255 * .85 + D[k] * .15; D[k + 1] = c.g * 255 * .85 + D[k + 1] * .15; D[k + 2] = c.b * 255 * .85 + D[k + 2] * .15; }
+    x.putImageData(d, 0, 0); const r = new THREE.CanvasTexture(cv); r.wrapS = THREE.RepeatWrapping; cacheTeinte.set(cle, r); return r;
+  }
   // voûte étoilée : la Voie lactée tout autour
   const voute = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 32), new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: .55, depthWrite: false }));
   img('2k_stars_milky_way.jpg', (t) => { voute.material.map = t; voute.material.needsUpdate = true; }); G.scene().add(voute);
@@ -261,7 +276,7 @@ async function construire(cfg) {
     const core = new THREE.Mesh(geo.p, new THREE.MeshStandardMaterial({ map: texPlanete(col, seed, isCh), bumpMap: texPlanete(col, seed, isCh), bumpScale: 1.5, roughness: .85, metalness: 0,
       emissive: new THREE.Color('#ffffff'), emissiveMap: texPlanete(col, seed, isCh), emissiveIntensity: .35, transparent: true })); // la texture s'éclaire elle-même : détails visibles même côté nuit
     { const k = parseInt(n.id.replace(/\D/g, ''), 10) || Math.abs(seed); const t = imgPlanete(k), m = core.material;
-      const poser = () => { m.map = t; m.emissiveMap = t; m.bumpMap = t; m.color = new THREE.Color('#ffffff').lerp(col, .3); m.needsUpdate = true; };
+      const poser = () => { const d = teinte(t, col); m.map = d; m.emissiveMap = d; m.bumpMap = t; m.color = new THREE.Color('#ffffff'); m.needsUpdate = true; };
       if (t.image) poser(); else { const ancien = t.onUpdate; t.onUpdate = () => { ancien && ancien(); poser(); }; setTimeout(() => { if (t.image) poser(); }, 1500); setTimeout(() => { if (t.image) poser(); }, 5000); } }
     core.scale.setScalar(r); core.rotation.z = .25 + (seed % 7) * .06; g.add(core); n.__mats = [core.material]; n.__spin = { m: core, v: .08 + (seed % 5) * .03 }; n.__core = core; planetes.push(n);
     }
