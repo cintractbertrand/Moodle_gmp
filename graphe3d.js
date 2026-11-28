@@ -103,7 +103,7 @@ async function construire(cfg) {
   <div class="cst-top glass"><h2>✦ Constellation</h2><div class="cst-q"><input type="search" placeholder="Rechercher une notion, un chapitre…" aria-label="Rechercher" autocomplete="off"><ul class="cst-ac glass" role="listbox"></ul></div><button class="cst-x" title="Revenir au site (Échap)" aria-label="Fermer">✕</button></div>
   <div class="cst-leg glass">${Object.entries(SEMC).map(([s, c]) => `<span style="color:${c}"><i></i><span style="color:#e6f1ff">${s}</span></span>`).join('')}<span><b></b>prérequis</span><span><b style="background:#ffbe78;box-shadow:0 0 6px #ffbe78"></b>outil commun</span></div>
   <div class="cst-sty glass" role="radiogroup" aria-label="Ambiance">${STYLES.map(([k, t]) => `<button data-sty="${k}" title="Ambiance ${t}">${t}</button>`).join('')}</div>
-  <div class="cst-hint">Glisser : tourner · molette / pincer : zoom · clic : explorer</div>
+  <div class="cst-hint">Glisser : tourner · molette / pincer : zoom · clic : explorer<br><span style="opacity:.7">Images : ESA/Webb, NASA &amp; CSA · textures Solar System Scope (CC BY 4.0)</span></div>
   <div class="cst-lbs"></div><aside class="cst-pn glass" aria-live="polite"></aside>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
@@ -177,12 +177,32 @@ async function construire(cfg) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ color: col, size, sizeAttenuation: true, transparent: true, opacity: op, depthWrite: false })); };
     etoiles.push(mk(mob ? 900 : 1800, 700, 2200, 2.2, 0x9fb6ff, .55), mk(mob ? 160 : 320, 60, 330, 1.1, 0x7df9ff, .35)); etoiles.forEach((o) => G.scene().add(o)); }
   // nuages de nébuleuse (style « Nébuleuse ») et grille holographique (style « Hologramme »)
+  // ---------- images réelles : textures de planètes (Solar System Scope, CC BY 4.0) et nébuleuses (ESA/Webb, NASA & CSA, CC BY 4.0) ----------
+  const DOSSIER = new URL('espace/', import.meta.url).href, chargeur = new THREE.TextureLoader();
+  const img = (nom, f) => chargeur.load(DOSSIER + nom, f, undefined, () => {}); // en cas d'échec : on garde la texture générée
+  const PLANETES_IMG = ['2k_jupiter.jpg', '2k_mars.jpg', '2k_neptune.jpg', '2k_venus_surface.jpg', '2k_saturn.jpg', '2k_earth_daymap.jpg', '2k_uranus.jpg', '2k_mercury.jpg',
+    '2k_makemake_fictional.jpg', '2k_ceres_fictional.jpg', '2k_haumea_fictional.jpg', '2k_eris_fictional.jpg', '2k_moon.jpg'];
+  const texImg = {}; const imgPlanete = (k) => { const nom = PLANETES_IMG[k % PLANETES_IMG.length]; return texImg[nom] || (texImg[nom] = img(nom)); };
+  let texAnneauImg = null;
+  // voûte étoilée : la Voie lactée tout autour
+  const voute = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 32), new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: .55, depthWrite: false }));
+  img('2k_stars_milky_way.jpg', (t) => { voute.material.map = t; voute.material.needsUpdate = true; }); G.scene().add(voute);
   const nebuleuses = [], grille = new THREE.GridHelper(1400, 56, 0x22d3ee, 0x0e4a5a);
   { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
     const tx = new THREE.CanvasTexture(cv);
     for (const [k, a] of Object.entries(ANC)) for (let j = 0; j < 3; j++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: SEMC[k], transparent: true, opacity: (POIDS[k] || 1) < 1 ? .3 : .15, depthWrite: false, blending: THREE.AdditiveBlending })); // S1-S3 plus clairs de nature : nuage plus léger
-      const sc = ((POIDS[k] || 1) * 290) * (1 - j * .2); sp.scale.set(sc, sc * .8, 1); sp.position.set(a[0] + (j - 1) * 35, a[1] + (j % 2 ? 20 : -15), a[2] + (j - 1) * 25); sp.visible = false; G.scene().add(sp); nebuleuses.push(sp); } }
+      const sc = ((POIDS[k] || 1) * 290) * (1 - j * .2); sp.scale.set(sc, sc * .8, 1); sp.position.set(a[0] + (j - 1) * 35, a[1] + (j % 2 ? 20 : -15), a[2] + (j - 1) * 25); sp.visible = false; sp.userData = { flou: true, sem: k }; G.scene().add(sp); nebuleuses.push(sp); } }
+  { const NEB = { S1: 'neb_chameleon.jpg', S2: 'neb_piliers_creation.jpg', S3: 'neb_falaises_carina.jpg', S4: 'neb_ngc346.jpg', S6: 'neb_champ_profond.jpg' };
+    for (const [k, nom] of Object.entries(NEB)) { const a = ANC[k]; if (!a) continue;
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => {
+        const W = 512, H = Math.round(512 * im.height / im.width), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, W, H);
+        x.globalCompositeOperation = 'destination-in'; const gr = x.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.min(W, H) / 2);
+        gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.55, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: (POIDS[k] || 1) < 1 ? .8 : .65, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const sc = (POIDS[k] || 1) * 520; sp.scale.set(sc, sc * H / W, 1); sp.position.set(a[0], a[1], a[2] - 40); sp.visible = style === 'nebuleuse'; sp.renderOrder = -1; G.scene().add(sp); nebuleuses.push(sp);
+        nebuleuses.forEach((o) => { if (o.isSprite && o.material.color && o.userData.flou && o.userData.sem === k) o.material.opacity *= .45; }); };
+      im.src = DOSSIER + nom; } }
   grille.position.y = -150; grille.material.transparent = true; grille.material.opacity = .55; grille.visible = false; G.scene().add(grille);
 
   // ---------- objets 3D des nœuds ----------
@@ -240,12 +260,17 @@ async function construire(cfg) {
     } else {
     const core = new THREE.Mesh(geo.p, new THREE.MeshStandardMaterial({ map: texPlanete(col, seed, isCh), bumpMap: texPlanete(col, seed, isCh), bumpScale: 1.5, roughness: .85, metalness: 0,
       emissive: new THREE.Color('#ffffff'), emissiveMap: texPlanete(col, seed, isCh), emissiveIntensity: .35, transparent: true })); // la texture s'éclaire elle-même : détails visibles même côté nuit
+    { const k = parseInt(n.id.replace(/\D/g, ''), 10) || Math.abs(seed); const t = imgPlanete(k), m = core.material;
+      const poser = () => { m.map = t; m.emissiveMap = t; m.bumpMap = t; m.color = new THREE.Color('#ffffff').lerp(col, .3); m.needsUpdate = true; };
+      if (t.image) poser(); else { const ancien = t.onUpdate; t.onUpdate = () => { ancien && ancien(); poser(); }; setTimeout(() => { if (t.image) poser(); }, 1500); setTimeout(() => { if (t.image) poser(); }, 5000); } }
     core.scale.setScalar(r); core.rotation.z = .25 + (seed % 7) * .06; g.add(core); n.__mats = [core.material]; n.__spin = { m: core, v: .08 + (seed % 5) * .03 }; n.__core = core; planetes.push(n);
     }
     if (isCh) { // atmosphère lumineuse sur le pourtour
       const atm = new THREE.Mesh(geo.p, atmosphere(col, .65)); atm.scale.setScalar(r * 1.22); g.add(atm); n.__atm = atm; n.__mats.push(atm.material);
       if (seed % 3 !== 1) { // un anneau pour deux planètes sur trois
         const ring = new THREE.Mesh(geo.ring, new THREE.MeshBasicMaterial({ map: texAnneau(col, seed), side: THREE.DoubleSide, transparent: true, opacity: .75, depthWrite: false }));
+        if (!texAnneauImg) texAnneauImg = img('2k_saturn_ring_alpha.png');
+        { const rm = ring.material, mettre = () => { rm.map = texAnneauImg; rm.color = new THREE.Color('#ffffff').lerp(col, .45); rm.needsUpdate = true; }; if (texAnneauImg.image) mettre(); else { setTimeout(() => texAnneauImg.image && mettre(), 1500); setTimeout(() => texAnneauImg.image && mettre(), 5000); } }
         ring.scale.setScalar(r); ring.rotation.set(Math.PI / 2 - .35 - (seed % 4) * .12, (seed % 5) * .2, 0); g.add(ring); n.__mats.push(ring.material);
       }
     }
@@ -453,7 +478,7 @@ async function construire(cfg) {
     for (const n of planetes) { const m = n.__core.material; m.wireframe = S.fil; m.emissiveIntensity = n.type === 'chapitre' ? S.em[0] : S.em[1];
       if (S.fil) { m.emissive = new THREE.Color('#22d3ee'); m.color = new THREE.Color('#0e7490'); } else { m.emissive = new THREE.Color('#ffffff'); m.color = new THREE.Color('#ffffff'); }
       m.needsUpdate = true; if (n.__atm) n.__atm.visible = S.atm; }
-    etoiles.forEach((o) => { o.visible = S.st; }); nebuleuses.forEach((o) => { o.visible = S.neb; }); grille.visible = S.gr;
+    etoiles.forEach((o) => { o.visible = S.st; }); nebuleuses.forEach((o) => { o.visible = S.neb; }); grille.visible = S.gr; voute.visible = S.st; voute.material.opacity = style === 'nebuleuse' ? .7 : .45;
     PAL = { pre: S.pal[0], out: S.pal[1] }; majSurbrillance();
     root.querySelectorAll('[data-sty]').forEach((b) => b.classList.toggle('on', b.dataset.sty === style));
   }
