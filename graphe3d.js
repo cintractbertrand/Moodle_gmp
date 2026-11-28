@@ -113,7 +113,9 @@ async function construire(cfg) {
   const show = () => { root.style.display = ''; document.body.style.overflow = 'hidden'; requestAnimationFrame(() => root.classList.add('on')); if (G) { G.resumeAnimation(); ctr().autoRotate = !sel; } };
   const hide = () => { root.classList.remove('on'); document.body.style.overflow = prevOverflow; setTimeout(() => { if (!root.classList.contains('on')) { root.style.display = 'none'; G && G.pauseAnimation(); } }, 450); };
   show();
-  $('.cst-x').onclick = hide;
+  // fermer (✕ ou Échap) = revenir à l'écran d'accueil (site : home() ; atelier : cfg.fermer)
+  const fermer = () => { arreterVisite && arreterVisite(); hide(); if (cfg.fermer) cfg.fermer(); else if (typeof window.home === 'function') { window.home(); scrollTo(0, 0); } };
+  $('.cst-x').onclick = fermer;
 
   let data, libs;
   try { [data, libs] = await Promise.all([cfg.data ? Promise.resolve(cfg.data) : fetch('graphe.json?v=3').then((r) => r.json()), LIBS()]); }
@@ -415,7 +417,7 @@ async function construire(cfg) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; ac.querySelectorAll('[data-i]').forEach((li) => li.classList.toggle('sel', +li.dataset.i === cur)); }
     else if (e.key === 'Enter') { e.preventDefault(); valider(cur); }
   });
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (ac.classList.contains('on')) ac.classList.remove('on'); else if (sel) { sel = null; panneau(); majSurbrillance(); } else hide(); } });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (ac.classList.contains('on')) ac.classList.remove('on'); else if (sel) { sel = null; panneau(); majSurbrillance(); } else fermer(); } });
   function appliquerStyle(k) {
     style = STYLES.some((x) => x[0] === k) ? k : 'neon'; try { localStorage.setItem('cst_style', style); } catch (e) { }
     const S = { // fond, halo (bloom), lumière propre des planètes, atmosphère, étoiles, nébuleuses, grille, fil de fer, palette des liens
