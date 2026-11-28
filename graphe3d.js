@@ -60,6 +60,7 @@ const CSS = `
 .cst-lb{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:50% 100%;will-change:transform;font-weight:600;letter-spacing:.01em;text-shadow:0 0 3px #050811,0 0 8px #050811,0 1px 2px #000;transition:opacity .25s}
 .cst-lb.ch{font-size:15px;color:#e8f2ff;border-bottom:1px solid color-mix(in srgb,var(--c) 70%,transparent);padding-bottom:1px}
 .cst-lb.no{font-size:13.5px;font-weight:500;color:#d6e4fa;background:rgba(5,8,17,.72);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:6px;padding:1px 6px;display:none}
+.cst-lb.foc{transform-origin:50% 100%;box-shadow:0 0 0 2px var(--c),0 0 18px var(--c);font-size:15px;z-index:2}
 @media (max-width:720px){.cst-lb.ch{font-size:12.5px}.cst-lb.no{font-size:11.5px}}
 .cst-pn{position:absolute;top:76px;right:12px;width:min(360px,calc(100% - 24px));padding:16px 16px 14px;transform:translateX(calc(100% + 30px));transition:transform .5s cubic-bezier(.2,.8,.2,1);max-height:calc(100% - 140px);overflow:auto}
 .cst-pn.on{transform:none}
@@ -154,7 +155,7 @@ async function construire(cfg) {
     .enableNodeDrag(false).warmupTicks(120).cooldownTicks(160).onEngineStop(() => { if (!fitDone && !sel) { fitDone = true; cadrerTout(1400); } })
     .onNodeHover((n) => { hov = n || null; $('.cst-stage').style.cursor = n ? 'pointer' : ''; majSurbrillance(); })
     .onNodeClick((n) => choisir(n, true))
-    .onBackgroundClick(() => { if (sel) { sel = null; panneau(); majSurbrillance(); } });
+    .onBackgroundClick(() => { arreterVisite(); if (sel) { sel = null; panneau(); majSurbrillance(); } });
   const ctr = () => G.controls();
   G.d3Force('charge').strength((n) => n.type === 'notion' ? -22 : -75);
   G.d3Force('link').distance((l) => l.type === 'hierarchie' ? 18 : l.type === 'constellation' ? 70 : 120).strength((l) => l.type === 'hierarchie' ? .9 : l.type === 'constellation' ? .05 : l.type === 'prerequis' ? .012 : .006);
@@ -165,7 +166,7 @@ async function construire(cfg) {
   G.renderer().outputColorSpace = THREE.LinearSRGBColorSpace; // évite le double encodage sRGB du composer (fond gris)
   const portrait = innerHeight > innerWidth; G.cameraPosition({ x: 0, y: portrait ? 260 : 140, z: Math.max(640, Math.min(1500, 400 / (.364 * ((innerWidth || 1200) / (innerHeight || 800))))) || 800 });
   const c = ctr(); c.autoRotate = true; c.autoRotateSpeed = .3; c.enableDamping = true; c.dampingFactor = .08; c.minDistance = 40; c.maxDistance = 1400; c.zoomSpeed = .35; c.rotateSpeed = .6; c.panSpeed = .6;
-  c.addEventListener('start', () => { c.autoRotate = false; });
+  c.addEventListener('start', () => { c.autoRotate = false; arreterVisite(); });
 
   const soleil = new THREE.DirectionalLight(0xfff1dd, 2.1), ambiante = new THREE.AmbientLight(0x7080b0, .5); soleil.position.set(-1, .8, 1.2); G.lights([soleil, ambiante]); // remplace l'éclairage par défaut (trop fort)
   // champ d'étoiles + poussière lumineuse
@@ -348,7 +349,24 @@ async function construire(cfg) {
     const p = tgt.clone().addScaledVector(dir, d);
     c.autoRotate = false; G.cameraPosition({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z }, 2600);
   }
-  function choisir(n, fly) { if (!n) return; sel = n; panneau(); majSurbrillance(); if (fly) voler(n); }
+  function choisir(n, fly) { if (!n) return; arreterVisite(); sel = n; panneau(); majSurbrillance(); if (fly) { voler(n); if (n.type === 'notion') visite(n); } }
+  // ---------- visite caméra : prérequis -> notion -> ce qu'elle permet, puis retour au cadrage d'ensemble ----------
+  let visiteT = [], visiteOn = false;
+  function arreterVisite() { visiteT.forEach(clearTimeout); visiteT = []; visiteOn = false; data.nodes.forEach((x) => x.__el && x.__el.classList.remove('foc')); }
+  function visite(n) {
+    const av = [], ap = [];
+    for (const l of data.links) { if (l.type !== 'prerequis' && l.type !== 'outil') continue; const s0 = byId.get(l.source.id ?? l.source), t0 = byId.get(l.target.id ?? l.target);
+      if (t0 === n) av.push(s0); else if (s0 === n) ap.push(t0); }
+    const etapes = [...av, n, ...ap]; if (etapes.length < 2) return;
+    visiteOn = true; let t = 2600; // laisser d'abord le cadrage général se faire
+    const gc = new THREE.Vector3(); let nb = 0; for (const x of data.nodes) if (x.x !== undefined) { gc.x += x.x; gc.y += x.y; gc.z += x.z; nb++; } gc.divideScalar(Math.max(1, nb));
+    etapes.forEach((e) => { visiteT.push(setTimeout(() => { if (!visiteOn) return;
+      data.nodes.forEach((x) => x.__el && x.__el.classList.toggle('foc', x === e));
+      const p = new THREE.Vector3(e.x, e.y, e.z), dir = p.clone().sub(gc); dir.y = 0; if (dir.lengthSq() < 1) dir.set(0, 0, 1); dir.normalize(); dir.y = .45; dir.normalize();
+      const d = e.type === 'chapitre' ? 120 : 75, cp = p.clone().addScaledVector(dir, d);
+      c.autoRotate = false; G.cameraPosition({ x: cp.x, y: cp.y, z: cp.z }, { x: p.x, y: p.y, z: p.z }, 1500); }, t)); t += 2400; });
+    visiteT.push(setTimeout(() => { if (!visiteOn) return; data.nodes.forEach((x) => x.__el && x.__el.classList.remove('foc')); voler(n); visiteOn = false; }, t));
+  }
 
   // ---------- panneau HUD ----------
   function panneau() {
@@ -372,7 +390,7 @@ async function construire(cfg) {
       <div class="cst-act">${btns.map(([t], i) => `<button class="cst-btn${i ? ' b2' : ''}" data-b="${i}"${i ? '' : ` style="--c:${col}"`}>${esc(t)}</button>`).join('')}</div>
       <div class="cst-rel">${n.type === 'chapitre' ? relChap(n) : rel(inc.get(n.id), 's', "S'appuie sur") + rel(out.get(n.id), 't', 'Sert pour')}${kids.length ? '<h4>' + (n.type === 'semestre' ? 'Chapitres' : 'Notions') + '</h4>' + kids.map((o) => `<button data-go="${esc(o.id)}">${esc(o.label)}</button>`).join('') : ''}</div>`;
     pn.classList.add('on');
-    pn.querySelector('.px').onclick = () => { sel = null; panneau(); majSurbrillance(); };
+    pn.querySelector('.px').onclick = () => { arreterVisite(); sel = null; panneau(); majSurbrillance(); };
     pn.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => choisir(byId.get(b.dataset.go), true));
     pn.querySelectorAll('[data-b]').forEach((b) => b.onclick = () => { const f = btns[+b.dataset.b][1]; if (cfg.boutons) { hide(); f(n); } else f(); });
   }
