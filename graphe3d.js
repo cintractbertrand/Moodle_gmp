@@ -105,6 +105,7 @@ async function construire(cfg) {
   <div class="cst-lbs"></div><aside class="cst-pn glass" aria-live="polite"></aside>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
+  const matsEclat = {}; // étincelles : un matériau par couleur, partagé (scintillement animé dans la boucle)
   const planetes = [], etoiles = []; let style = 'neon', PAL = { pre: '125,249,255', out: '255,190,120' };
   let G = null, hov = null, sel = null, fitDone = false, labs = root.querySelector('.cst-lbs'), pv = null; const hiN = new Set(), hiL = new Set(); const prevOverflow = document.body.style.overflow;
   const show = () => { root.style.display = ''; document.body.style.overflow = 'hidden'; requestAnimationFrame(() => root.classList.add('on')); if (G) { G.resumeAnimation(); ctr().autoRotate = !sel; } };
@@ -162,7 +163,7 @@ async function construire(cfg) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), mob ? .65 : .8, .35, .45);
   G.postProcessingComposer().addPass(bloom);
   G.renderer().outputColorSpace = THREE.LinearSRGBColorSpace; // évite le double encodage sRGB du composer (fond gris)
-  const portrait = innerHeight > innerWidth; G.cameraPosition({ x: 0, y: portrait ? 260 : 140, z: Math.max(640, Math.min(1500, 400 / (.364 * innerWidth / innerHeight))) });
+  const portrait = innerHeight > innerWidth; G.cameraPosition({ x: 0, y: portrait ? 260 : 140, z: Math.max(640, Math.min(1500, 400 / (.364 * ((innerWidth || 1200) / (innerHeight || 800))))) || 800 });
   const c = ctr(); c.autoRotate = true; c.autoRotateSpeed = .3; c.enableDamping = true; c.dampingFactor = .08; c.minDistance = 40; c.maxDistance = 1400; c.zoomSpeed = .35; c.rotateSpeed = .6; c.panSpeed = .6;
   c.addEventListener('start', () => { c.autoRotate = false; });
 
@@ -252,6 +253,7 @@ async function construire(cfg) {
         o.el.style.transform = `translate(${(x + 2).toFixed(1)}px,${(y + 1).toFixed(1)}px)`;
         o.el.style.opacity = any ? (hiN.has(o.n) ? 1 : .3) : (o.n.type === 'chapitre' ? Math.max(.45, Math.min(1, 900 / o.dist)) : 1); } }
     for (const n of data.nodes) if (n.__spin) n.__spin.m.rotation.y = t * n.__spin.v;
+    { let q = 0; for (const m of Object.values(matsEclat)) m.opacity = .55 + .45 * Math.abs(Math.sin(t * 6 + (q++) * 1.3)); }
     for (const n of data.nodes) if (n.__halo) { n.__halo.lookAt(G.camera().position); n.__halo.scale.setScalar(R.chapitre * (1.9 + .12 * Math.sin(t * 2 + n.id.length))); }
     if (sel && sel.__threeObj) sel.__threeObj.scale.setScalar(1 + .08 * Math.sin(t * 2));
     fpsN++; const now = performance.now(); if (now < fpsT) fpsN = 0; else if (now - fpsT > 2000) { const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; if (fps < 40 && !allege) { allege = true; G.renderer().setPixelRatio(1); bloom.strength *= .9; } }
@@ -291,11 +293,20 @@ async function construire(cfg) {
   function partW(l) { return hiL.has(l) ? 1.5 : 1.1; }
   // particules : petits points lumineux (sprite à halo, mélange additif) au lieu de boules
   // étincelles : minuscule noyau très lumineux (non éclairé) ; c'est le halo qui dessine le point néon, pas une boule
-  const geoEtin = new THREE.SphereGeometry(1, 8, 6);
+  // étincelles : 3D-force-graph ne garde que la géométrie et le matériau de l'objet fourni.
+  // On fabrique donc UNE géométrie « éclat » : étoile à 4 branches dans les 3 plans (visible sous tous les angles) + petit cœur.
+  const etoile = (n, rIn, rOut) => { const sh = new THREE.Shape(); for (let k = 0; k <= n * 2; k++) { const a = k * Math.PI / n, r = k % 2 ? rIn : rOut; const x = Math.sin(a) * r, y = Math.cos(a) * r; k ? sh.lineTo(x, y) : sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh).toNonIndexed(); };
+  const geoEclat = (() => { const parts = [], M = new THREE.Matrix4();
+    const base = etoile(4, .14, 1), petite = etoile(4, .1, .5), coeur = new THREE.SphereGeometry(.2, 8, 6).toNonIndexed();
+    for (const [g, rx, ry, rz] of [[base, 0, 0, 0], [base, Math.PI / 2, 0, 0], [base, 0, Math.PI / 2, 0], [petite, 0, 0, Math.PI / 4], [petite, Math.PI / 2, 0, Math.PI / 4], [coeur, 0, 0, 0]]) {
+      const c = g.clone(); M.makeRotationFromEuler(new THREE.Euler(rx, ry, rz)); c.applyMatrix4(M); parts.push(c.attributes.position.array); }
+    const n = parts.reduce((t, a) => t + a.length, 0), pos = new Float32Array(n); let o = 0; for (const a of parts) { pos.set(a, o); o += a.length; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.scale(1.7, 1.7, 1.7); return geo; })();
   function pointNeon(l) {
-    const c = new THREE.Color(`rgb(${l.type === 'outil' ? PAL.out : PAL.pre})`).lerp(new THREE.Color('#ffffff'), .35);
-    const m = new THREE.Mesh(geoEtin, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, depthWrite: false, blending: style === 'papier' ? THREE.NormalBlending : THREE.AdditiveBlending }));
-    m.scale.setScalar(hiL.has(l) ? .38 : .28); return m;
+    const k = (l.type === 'outil' ? PAL.out : PAL.pre) + style;
+    if (!matsEclat[k]) matsEclat[k] = new THREE.MeshBasicMaterial({ color: new THREE.Color(`rgb(${l.type === 'outil' ? PAL.out : PAL.pre})`).lerp(new THREE.Color('#ffffff'), .3),
+      transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide, blending: style === 'papier' ? THREE.NormalBlending : THREE.AdditiveBlending });
+    return new THREE.Mesh(geoEclat, matsEclat[k]);
   }
   function hexA(h, a) { const x = parseInt(String(h).slice(1), 16); return `rgba(${x >> 16 & 255},${x >> 8 & 255},${x & 255},${a})`; }
   function majSurbrillance() {
