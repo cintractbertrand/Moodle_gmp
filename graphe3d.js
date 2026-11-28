@@ -107,6 +107,7 @@ async function construire(cfg) {
   <div class="cst-lbs"></div><aside class="cst-pn glass" aria-live="polite"></aside>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
+  let visiteT = [], visiteOn = false;
   const matsEclat = {}; // étincelles : un matériau par couleur, partagé (scintillement animé dans la boucle)
   const planetes = [], etoiles = []; let style = 'neon', PAL = { pre: '125,249,255', out: '255,190,120' };
   let G = null, hov = null, sel = null, fitDone = false, labs = root.querySelector('.cst-lbs'), pv = null; const hiN = new Set(), hiL = new Set(); const prevOverflow = document.body.style.overflow;
@@ -168,8 +169,9 @@ async function construire(cfg) {
   G.postProcessingComposer().addPass(bloom);
   G.renderer().outputColorSpace = THREE.LinearSRGBColorSpace; // évite le double encodage sRGB du composer (fond gris)
   const portrait = innerHeight > innerWidth; G.cameraPosition({ x: 0, y: portrait ? 260 : 140, z: Math.max(640, Math.min(1500, 400 / (.364 * ((innerWidth || 1200) / (innerHeight || 800))))) || 800 });
-  const c = ctr(); c.autoRotate = true; c.autoRotateSpeed = .3; c.enableDamping = true; c.dampingFactor = .08; c.minDistance = 40; c.maxDistance = 1400; c.zoomSpeed = .35; c.rotateSpeed = .6; c.panSpeed = .6;
-  c.addEventListener('start', () => { c.autoRotate = false; arreterVisite(true); });
+  const c = ctr(); c.autoRotate = true; c.autoRotateSpeed = .12; c.enableDamping = true; c.dampingFactor = .08; c.minDistance = 40; c.maxDistance = 1400; c.zoomSpeed = .35; c.rotateSpeed = .6; c.panSpeed = .6;
+  let calme = performance.now(); // dernière action de l'utilisateur : après 8 s sans rien faire, la vue reprend une rotation très lente
+  c.addEventListener('start', () => { c.autoRotate = false; calme = performance.now(); arreterVisite(true); }); c.addEventListener('end', () => { calme = performance.now(); });
 
   const soleil = new THREE.DirectionalLight(0xfff1dd, 2.1), ambiante = new THREE.AmbientLight(0x7080b0, .5); soleil.position.set(-1, .8, 1.2); G.lights([soleil, ambiante]); // remplace l'éclairage par défaut (trop fort)
   // champ d'étoiles + poussière lumineuse
@@ -306,6 +308,7 @@ async function construire(cfg) {
   (function anim() {
     requestAnimationFrame(anim); if (!root.classList.contains('on')) return;
     const t = (performance.now() - t0) / 1000;
+    if (G && !visiteOn && !c.autoRotate && performance.now() - calme > 8000) { c.autoRotate = true; c.autoRotateSpeed = .12; }
     { // étiquettes : projection puis placement sans chevauchement (élément choisi d'abord, puis ses liens)
       const cam = G.camera(), W = innerWidth, H = innerHeight, any = hiN.size > 0, cp = cam.position; const fy = H / 2 / Math.tan(cam.fov * Math.PI / 360); const L = [];
       for (const n of data.nodes) { const el = n.__el; if (!el || n.x === undefined) continue;
@@ -398,6 +401,7 @@ async function construire(cfg) {
     G.cameraPosition({ x: cx + d * Math.cos(el) * Math.sin(az), y: cy + d * Math.sin(el), z: cz + d * Math.cos(el) * Math.cos(az) }, { x: cx, y: cy, z: cz }, ms); c.target.set(cx, cy, cz);
   }
   function voler(n) { // cadrer l'élément ET toutes ses dépendances, en gardant l'angle de vue
+    calme = performance.now();
     const pts = [n]; const G0 = groupe(n);
     for (const l of data.links) { if (l.type === 'constellation') continue; const s = l.source.id ?? l.source, t = l.target.id ?? l.target; if (G0.has(s)) pts.push(byId.get(t)); if (G0.has(t)) pts.push(byId.get(s)); }
     let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of pts) ['x', 'y', 'z'].forEach((k, i) => { mn[i] = Math.min(mn[i], p[k]); mx[i] = Math.max(mx[i], p[k]); });
@@ -418,9 +422,8 @@ async function construire(cfg) {
     const p = tgt.clone().addScaledVector(dir, d);
     c.autoRotate = false; G.cameraPosition({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z }, 2600);
   }
-  function choisir(n, fly) { if (!n) return; arreterVisite(); sel = n; panneau(); majSurbrillance(); if (fly) { voler(n); if (n.type === 'notion') visite(n); } }
+  function choisir(n, fly) { if (!n) return; arreterVisite(); calme = performance.now(); sel = n; panneau(); majSurbrillance(); if (fly) { voler(n); if (n.type === 'notion') visite(n); } }
   // ---------- visite caméra : prérequis -> notion -> ce qu'elle permet, puis retour au cadrage d'ensemble ----------
-  let visiteT = [], visiteOn = false;
   let visiteDebut = 0;
   function arreterVisite(depuisToucher) { if (depuisToucher && performance.now() - visiteDebut < 900) return; // le toucher qui a lancé la visite ne l'arrête pas
     visiteT.forEach(clearTimeout); visiteT = []; visiteOn = false; root.classList.remove('visite'); data.nodes.forEach((x) => x.__el && x.__el.classList.remove('foc')); }
