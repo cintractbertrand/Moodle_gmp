@@ -189,15 +189,35 @@ async function construire(cfg) {
   const geo = { s: new THREE.SphereGeometry(1, 24, 16), p: new THREE.SphereGeometry(1, 48, 32), ring: new THREE.RingGeometry(1.45, 2.35, 96, 1) };
   { const a = geo.ring.attributes, uv = a.uv, ps = a.position; for (let i = 0; i < uv.count; i++) { const x = ps.getX(i), y = ps.getY(i); uv.setXY(i, (Math.hypot(x, y) - 1.45) / .9, .5); } }
   const rnd = (sd) => () => ((sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  function texPlanete(col, seed, gaz) { // bandes nuageuses (géante gazeuse) ou cratères (lune)
-    const W = gaz ? 256 : 128, H = W / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); const R0 = rnd(seed);
-    const c = col.clone(), hsl = {}; c.getHSL(hsl); const tint = (dl, ds = 0) => { const k = new THREE.Color().setHSL((hsl.h + ds + 1) % 1, Math.min(1, hsl.s * .85), Math.max(.05, Math.min(.92, hsl.l + dl))); return '#' + k.getHexString(); };
-    x.fillStyle = tint(gaz ? -.12 : -.25); x.fillRect(0, 0, W, H);
-    if (gaz) { let y = 0; while (y < H) { const h = 2 + R0() * 10; x.fillStyle = tint((R0() - .45) * .45, (R0() - .5) * .05); x.globalAlpha = .55 + R0() * .45; x.fillRect(0, y, W, h); y += h; }
-      x.globalAlpha = .25; for (let k = 0; k < 40; k++) { x.fillStyle = tint(R0() * .3); x.beginPath(); x.ellipse(R0() * W, R0() * H, 6 + R0() * 26, 1 + R0() * 3, 0, 0, 7); x.fill(); }
-      x.globalAlpha = .9; x.fillStyle = tint(.18, .03); x.beginPath(); x.ellipse(R0() * W, H * (.3 + R0() * .4), 9, 5, 0, 0, 7); x.fill(); }
-    else { x.globalAlpha = .5; for (let k = 0; k < 26; k++) { const rr = 2 + R0() * 9, px = R0() * W, py = R0() * H; x.fillStyle = tint(-.32); x.beginPath(); x.arc(px, py, rr, 0, 7); x.fill(); x.fillStyle = tint(.12); x.beginPath(); x.arc(px - rr * .25, py - rr * .25, rr * .6, 0, 7); x.fill(); } }
-    x.globalAlpha = 1; const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; return t;
+  // ---------- textures procédurales des planètes (bruit fractal) : 4 types selon le chapitre ----------
+  function bruit(seed) { // bruit de valeur 2D périodique en x (pas de couture), interpolation lisse
+    const P = 64, g = new Float32Array(P * P), R0 = rnd(seed); for (let k = 0; k < g.length; k++) g[k] = R0();
+    const v = (x, y) => g[((y % P + P) % P) * P + ((x % P + P) % P)], sm = (t) => t * t * (3 - 2 * t);
+    const n = (x, y, per) => { const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi), w = (a) => ((a % per) + per) % per;
+      const a = v(w(xi), yi), b = v(w(xi + 1), yi), c = v(w(xi), yi + 1), d = v(w(xi + 1), yi + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+    return (x, y, oct = 5) => { let s = 0, amp = .5, f = 1; for (let o = 0; o < oct; o++) { s += amp * n(x * f, y * f, 8 * f); amp *= .5; f *= 2; } return s; };
+  }
+  const cacheTex = new Map();
+  function texPlanete(col, seed, gaz) {
+    const cle = col.getHexString() + seed; if (cacheTex.has(cle)) return cacheTex.get(cle);
+    const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); const img = x.createImageData(W, H), D = img.data;
+    const fbm = bruit(seed), type = ['gazeuse', 'rocheuse', 'glacee', 'gazeuse', 'volcanique'][Math.abs(seed) % 5];
+    const base = col.clone().lerp(new THREE.Color('#ffffff'), .12), clair = col.clone().lerp(new THREE.Color('#ffffff'), .7), sombre = col.clone().multiplyScalar(.28), m = new THREE.Color();
+    const ct = (z) => { const q = Math.min(1, Math.max(0, (z - .3) / .4)); return q * q * (3 - 2 * q); }; // contraste
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const u = px / W * 8, v = py / H * 4; let t;
+      if (type === 'gazeuse') { const turb = fbm(u, v * 1.2, 4); t = .5 + .5 * Math.sin(v * 9 + turb * 8 + Math.sin(u * .8) * .6); m.copy(sombre).lerp(base, t).lerp(clair, Math.max(0, fbm(u * 2, v * 6, 3) - .55) * 1.6); }
+      else if (type === 'rocheuse') { t = ct(fbm(u, v, 6)); m.copy(sombre).lerp(base, t); if (t > .7) m.lerp(clair, (t - .7) * 2.5); }
+      else if (type === 'glacee') { t = ct(fbm(u * 1.5, v * 3, 5)); m.copy(clair).lerp(base, t * .8); if (Math.abs(fbm(u * 3, v * 3, 3) - .5) < .02) m.lerp(sombre, .6); }
+      else { t = ct(fbm(u, v, 6)); m.setRGB(.08, .06, .07).lerp(sombre, t); const f = Math.abs(fbm(u * 2.5, v * 2.5, 4) - .5); if (f < .03) m.lerp(new THREE.Color('#ffb347'), 1 - f / .03); }
+      const k = (py * W + px) * 4; D[k] = m.r * 255; D[k + 1] = m.g * 255; D[k + 2] = m.b * 255; D[k + 3] = 255;
+    }
+    // calottes polaires légères (sauf volcanique)
+    if (type !== 'volcanique') for (let py = 0; py < H; py++) { const pol = Math.max(0, (Math.abs(py / H - .5) - .42) / .08); if (pol <= 0) continue;
+      for (let px = 0; px < W; px++) { const k = (py * W + px) * 4; for (let c = 0; c < 3; c++) D[k + c] = D[k + c] + (235 - D[k + c]) * Math.min(1, pol) * .8; } }
+    x.putImageData(img, 0, 0);
+    if (!gaz) { const R0 = rnd(seed + 7); for (let k = 0; k < 30; k++) { const r = 2 + R0() * 8, cx = R0() * W, cy = H * .15 + R0() * H * .7; x.globalAlpha = .35; x.fillStyle = '#000'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.globalAlpha = .25; x.fillStyle = '#fff'; x.beginPath(); x.arc(cx - r * .3, cy - r * .3, r * .55, 0, 7); x.fill(); } x.globalAlpha = 1; }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; cacheTex.set(cle, t); return t;
   }
   function texAnneau(col, seed) {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 4; const x = cv.getContext('2d'); const R0 = rnd(seed + 99);
@@ -218,8 +238,8 @@ async function construire(cfg) {
       const pt = new THREE.Mesh(geo.s, new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), .45), transparent: true }));
       pt.scale.setScalar(r * .55); g.add(pt); n.__mats = [pt.material]; n.__point = pt;
     } else {
-    const core = new THREE.Mesh(geo.p, new THREE.MeshStandardMaterial({ map: texPlanete(col, seed, isCh), roughness: .9, metalness: 0,
-      emissive: col, emissiveIntensity: .3, transparent: true }));
+    const core = new THREE.Mesh(geo.p, new THREE.MeshStandardMaterial({ map: texPlanete(col, seed, isCh), bumpMap: texPlanete(col, seed, isCh), bumpScale: 1.5, roughness: .85, metalness: 0,
+      emissive: new THREE.Color('#ffffff'), emissiveMap: texPlanete(col, seed, isCh), emissiveIntensity: .35, transparent: true })); // la texture s'éclaire elle-même : détails visibles même côté nuit
     core.scale.setScalar(r); core.rotation.z = .25 + (seed % 7) * .06; g.add(core); n.__mats = [core.material]; n.__spin = { m: core, v: .08 + (seed % 5) * .03 }; n.__core = core; planetes.push(n);
     }
     if (isCh) { // atmosphère lumineuse sur le pourtour
@@ -421,17 +441,17 @@ async function construire(cfg) {
   function appliquerStyle(k) {
     style = STYLES.some((x) => x[0] === k) ? k : 'neon'; try { localStorage.setItem('cst_style', style); } catch (e) { }
     const S = { // fond, halo (bloom), lumière propre des planètes, atmosphère, étoiles, nébuleuses, grille, fil de fer, palette des liens
-      neon: { bg: '#050811', bl: [.8, .35, .45], em: [.3, .45], atm: true, st: true, neb: false, gr: false, fil: false, pal: ['125,249,255', '255,190,120'] },
-      nebuleuse: { bg: '#07050f', bl: [.5, .55, .55], em: [.16, .26], atm: true, st: true, neb: true, gr: false, fil: false, pal: ['190,170,255', '255,170,200'] },
+      neon: { bg: '#050811', bl: [.8, .35, .45], em: [.4, .45], atm: true, st: true, neb: false, gr: false, fil: false, pal: ['125,249,255', '255,190,120'] },
+      nebuleuse: { bg: '#07050f', bl: [.5, .55, .55], em: [.35, .26], atm: true, st: true, neb: true, gr: false, fil: false, pal: ['190,170,255', '255,170,200'] },
       holo: { bg: '#010b12', bl: [.55, .3, .35], em: [.45, .5], lu: [1.2, .3], atm: true, st: false, neb: false, gr: true, fil: true, pal: ['103,232,249', '94,234,212'] },
       papier: { bg: '#fbf8f1', bl: null, em: [.12, .18], lu: [2.8, 1.6], atm: false, st: false, neb: false, gr: false, fil: false, pal: ['30,80,150', '180,95,20'] },
-      sobre: { bg: '#0b1020', bl: null, em: [.15, .25], atm: false, st: true, neb: false, gr: false, fil: false, pal: ['148,180,230', '220,180,140'] },
+      sobre: { bg: '#0b1020', bl: null, em: [.3, .25], atm: false, st: true, neb: false, gr: false, fil: false, pal: ['148,180,230', '220,180,140'] },
     }[style];
     const lu = S.lu || [2.1, .5]; soleil.intensity = lu[0]; ambiante.intensity = lu[1];
     G.backgroundColor(S.bg); root.style.background = S.bg; root.classList.toggle('clair', style === 'papier'); root.classList.toggle('holo', style === 'holo');
     bloom.enabled = !!S.bl; if (S.bl) { bloom.strength = S.bl[0] * (mob ? .85 : 1); bloom.radius = S.bl[1]; bloom.threshold = S.bl[2]; }
     for (const n of planetes) { const m = n.__core.material; m.wireframe = S.fil; m.emissiveIntensity = n.type === 'chapitre' ? S.em[0] : S.em[1];
-      if (S.fil) { m.emissive = new THREE.Color('#22d3ee'); m.color = new THREE.Color('#0e7490'); } else { m.emissive = new THREE.Color(SEMC[n.sem]); m.color = new THREE.Color('#ffffff'); }
+      if (S.fil) { m.emissive = new THREE.Color('#22d3ee'); m.color = new THREE.Color('#0e7490'); } else { m.emissive = new THREE.Color('#ffffff'); m.color = new THREE.Color('#ffffff'); }
       m.needsUpdate = true; if (n.__atm) n.__atm.visible = S.atm; }
     etoiles.forEach((o) => { o.visible = S.st; }); nebuleuses.forEach((o) => { o.visible = S.neb; }); grille.visible = S.gr;
     PAL = { pre: S.pal[0], out: S.pal[1] }; majSurbrillance();
