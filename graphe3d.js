@@ -339,9 +339,10 @@ async function construire(cfg) {
       if (G0.has(s) || G0.has(t)) { hiL.add(l); hiN.add(byId.get(s)); hiN.add(byId.get(t)); } } }
   function linkColor(l) { const on = hiL.has(l), any = hiN.size > 0;
     if (l.type === 'constellation') return hexA(SEMC[l.source.sem || byId.get(l.source)?.sem] || '#8fa8ff', any ? .25 : .7);
-    if (l.type === 'prerequis') return `rgba(${PAL.pre},${on ? .75 : any ? .08 : .4})`;
-    if (l.type === 'outil') return `rgba(${PAL.out},${on ? .7 : any ? .05 : .22})`;
-    const c = SEMC[(l.source.sem || byId.get(l.source)?.sem)] || '#8fa8ff'; if (l.niveau === 'semestre') return any ? 'rgba(255,255,255,.04)' : 'rgba(220,230,255,.16)'; return on ? c : any ? 'rgba(120,140,190,.05)' : hexA(c, .22); }
+    const dx = hov && hov !== sel; // survol : liens allumés en teinte plus douce qu'au clic
+    if (l.type === 'prerequis') return `rgba(${PAL.pre},${on ? (dx ? .38 : .75) : any ? .08 : .4})`;
+    if (l.type === 'outil') return `rgba(${PAL.out},${on ? (dx ? .35 : .7) : any ? .05 : .22})`;
+    const c = SEMC[(l.source.sem || byId.get(l.source)?.sem)] || '#8fa8ff'; if (l.niveau === 'semestre') return any ? 'rgba(255,255,255,.04)' : 'rgba(220,230,255,.16)'; return on ? (dx ? hexA(c, .5) : c) : any ? 'rgba(120,140,190,.05)' : hexA(c, .22); }
   function linkWidth() { return 0; } // liens entre notions : filaments fins
   // liens de structure : rubans plats d'épaisseur constante à l'écran (pas de tubes), plus épais entre chapitres
   function linkObj(l) {
@@ -359,7 +360,7 @@ async function construire(cfg) {
     o.geometry.setPositions(P); return true;
   }
   function opRuban(l) { const any = hiN.size > 0; const on = l.type === 'hierarchie' ? hiL.has(l) : (hiN.has(byId.get(l.source.id ?? l.source)) && hiN.has(byId.get(l.target.id ?? l.target)));
-    return any ? (on ? .85 : .08) : (l.type === 'constellation' ? .75 : .45); }
+    return any ? (on ? (hov && hov !== sel ? .45 : .85) : .08) : (l.type === 'constellation' ? .75 : .45); }
   function majRubans() { for (const l of data.links) if (l.__lm) l.__lm.opacity = opRuban(l); }
   function partN(l) { return l.type === 'hierarchie' || l.type === 'constellation' ? 0 : hiL.has(l) ? (l.type === 'prerequis' ? 3 : 2) : hiN.size ? 0 : (l.type === 'prerequis' ? 1 : 0); } // au repos : une étincelle par prérequis
   function partV(l) { return hiL.has(l) ? .006 : .0025; }
