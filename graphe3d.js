@@ -269,9 +269,15 @@ async function construire(cfg) {
     const seed = [...n.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7);
     const isCh = n.type === 'chapitre';
     // planète (chapitre) ou lune (notion) : texture procédurale, éclairée, qui tourne sur elle-même
-    if (!isCh) { // notion : petit point lumineux néon (non éclairé, fixe), que le halo fait briller
-      const pt = new THREE.Mesh(geo.s, new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), .45), transparent: true }));
-      pt.scale.setScalar(r * .55); g.add(pt); n.__mats = [pt.material]; n.__point = pt;
+    if (!isCh) { // sous-chapitre : petite lune (photo de lune ou de planète naine recolorée dans la teinte du semestre) + fin halo
+      const lune = new THREE.Mesh(geo.s, new THREE.MeshStandardMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), .35), roughness: .95, metalness: 0,
+        emissive: new THREE.Color('#ffffff'), emissiveIntensity: .45, transparent: true }));
+      lune.scale.setScalar(r * .62); lune.rotation.z = (seed % 9) * .2; g.add(lune);
+      const t = imgPlanete(['2k_moon.jpg', '2k_mercury.jpg', '2k_ceres_fictional.jpg', '2k_eris_fictional.jpg'].map((x) => PLANETES_IMG.indexOf(x))[Math.abs(seed) % 4]), m = lune.material;
+      const poser = () => { const d = teinte(t, col); m.map = d; m.emissiveMap = d; m.color = new THREE.Color('#ffffff'); m.needsUpdate = true; };
+      if (t.image) poser(); else { setTimeout(() => t.image && poser(), 1500); setTimeout(() => t.image && poser(), 5000); }
+      const halo = new THREE.Mesh(geo.s, atmosphere(col, .55)); halo.scale.setScalar(r * .62 * 1.25); g.add(halo);
+      n.__mats = [m, halo.material]; n.__spin = { m: lune, v: .15 + (seed % 5) * .05 };
     } else {
     const core = new THREE.Mesh(geo.p, new THREE.MeshStandardMaterial({ map: texPlanete(col, seed, isCh), bumpMap: texPlanete(col, seed, isCh), bumpScale: 1.5, roughness: .85, metalness: 0,
       emissive: new THREE.Color('#ffffff'), emissiveMap: texPlanete(col, seed, isCh), emissiveIntensity: .35, transparent: true })); // la texture s'éclaire elle-même : détails visibles même côté nuit
