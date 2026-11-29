@@ -174,9 +174,12 @@ async function construire(cfg) {
   c.addEventListener('start', () => { c.autoRotate = false; calme = performance.now(); arreterVisite(true); }); c.addEventListener('end', () => { calme = performance.now(); });
 
   const soleil = new THREE.DirectionalLight(0xfff1dd, 2.1), ambiante = new THREE.AmbientLight(0x7080b0, .5); soleil.position.set(-1, .8, 1.2); G.lights([soleil, ambiante]); // remplace l'éclairage par défaut (trop fort)
+  let texRond = null; const rond = () => texRond || (texRond = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d');
+    const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })());
   // champ d'étoiles + poussière lumineuse
   { const mk = (n, rMin, rMax, size, col, op) => { const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(rMin + Math.random() * (rMax - rMin)); p.set([v.x, v.y * .7, v.z], i * 3); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ color: col, size, sizeAttenuation: true, transparent: true, opacity: op, depthWrite: false })); };
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ color: col, size, sizeAttenuation: true, map: rond(), alphaTest: .02, transparent: true, opacity: op, depthWrite: false })); };
     etoiles.push(mk(mob ? 900 : 1800, 700, 2200, 2.2, 0x9fb6ff, .55), mk(mob ? 160 : 320, 60, 330, 1.1, 0x7df9ff, .35)); etoiles.forEach((o) => G.scene().add(o)); }
   // nuages de nébuleuse (style « Nébuleuse ») et grille holographique (style « Hologramme »)
   // ---------- images réelles : textures de planètes (Solar System Scope, CC BY 4.0) et nébuleuses (ESA/Webb, NASA & CSA, CC BY 4.0) ----------
@@ -213,11 +216,12 @@ async function construire(cfg) {
   { const NEB = { S1: 'neb_chameleon.jpg', S2: 'neb_piliers_creation.jpg', S3: 'neb_falaises_carina.jpg', S4: 'neb_ngc346.jpg', S6: 'neb_champ_profond.jpg' };
     for (const [k, nom] of Object.entries(NEB)) { const a = ANC[k]; if (!a) continue;
       const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => {
-        const W = 512, H = Math.round(512 * im.height / im.width), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, W, H);
+        const W = Math.min(1536, im.width), H = Math.round(W * im.height / im.width), // pleine résolution : pas d'image agrandie floue
+        cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, W, H);
         x.globalCompositeOperation = 'destination-in'; const gr = x.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.min(W, H) / 2);
         gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.55, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: (POIDS[k] || 1) < 1 ? .8 : .65, depthWrite: false, blending: THREE.AdditiveBlending }));
-        const sc = (POIDS[k] || 1) * 520; sp.scale.set(sc, sc * H / W, 1); sp.position.set(a[0], a[1], a[2] - 40); sp.visible = style === 'nebuleuse'; sp.renderOrder = -1; G.scene().add(sp); nebuleuses.push(sp);
+        const sc = (POIDS[k] || 1) * 430; sp.scale.set(sc, sc * H / W, 1); sp.position.set(a[0], a[1], a[2] - 40); sp.visible = style === 'nebuleuse'; sp.renderOrder = -1; G.scene().add(sp); nebuleuses.push(sp);
         nebuleuses.forEach((o) => { if (o.isSprite && o.material.color && o.userData.flou && o.userData.sem === k) o.material.opacity *= .45; }); };
       im.src = DOSSIER + nom; } }
   grille.position.y = -150; grille.material.transparent = true; grille.material.opacity = .55; grille.visible = false; G.scene().add(grille);
