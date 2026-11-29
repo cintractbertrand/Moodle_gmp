@@ -213,7 +213,7 @@ async function construire(cfg) {
     const tx = new THREE.CanvasTexture(cv);
     for (const [k, a] of Object.entries(ANC)) for (let j = 0; j < 3; j++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: SEMC[k], transparent: true, opacity: (POIDS[k] || 1) < 1 ? .3 : .15, depthWrite: false, blending: THREE.AdditiveBlending })); // S1-S3 plus clairs de nature : nuage plus léger
       const sc = ((POIDS[k] || 1) * 290) * (1 - j * .2); sp.scale.set(sc, sc * .8, 1); sp.position.set(a[0] + (j - 1) * 35, a[1] + (j % 2 ? 20 : -15), a[2] + (j - 1) * 25); sp.visible = false; sp.userData = { flou: true, sem: k }; G.scene().add(sp); nebuleuses.push(sp); } }
-  { const NEB = { S1: 'neb_chameleon.jpg', S2: 'neb_piliers_creation.jpg', S3: 'neb_falaises_carina.jpg', S4: 'neb_ngc346.jpg', S6: 'neb_champ_profond.jpg' };
+  { const NEB = { S1: 'neb_chameleon.jpg', S2: 'neb_piliers_creation.jpg', S3: 'neb_falaises_carina.jpg', S4: 'neb_ngc346.jpg', S6: 'neb_rho_ophiuchi.jpg' };
     for (const [k, nom] of Object.entries(NEB)) { const a = ANC[k]; if (!a) continue;
       const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => {
         const W = Math.min(1536, im.width), H = Math.round(W * im.height / im.width), // pleine résolution : pas d'image agrandie floue
