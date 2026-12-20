@@ -11,7 +11,8 @@ const LIBS = () => Promise.all([
   import(`https://esm.sh/three@${V3}/examples/jsm/lines/LineGeometry.js`)
 ]);
 const STYLES = [['neon', 'Néon'], ['nebuleuse', 'Nébuleuse'], ['holo', 'Hologramme'], ['papier', 'Papier'], ['sobre', 'Sobre']];
-const SEMC = { S1: '#4cc9ff', S2: '#3dffb5', S3: '#ffcf4d', S4: '#ff5fa2', S6: '#b18cff' };
+const SEMC = { S1: '#4cc9ff', S2: '#3dffb5', S3: '#ffcf4d', S4: '#ff5fa2', S6: '#b18cff', C: '#d9e4ff', L: '#ff7a59' };
+const SEMNOM = { C: 'Collège', L: 'Lycée' };
 const PRE = '#7df9ff';
 const BG = '#050811';
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -101,7 +102,7 @@ async function construire(cfg) {
   root.innerHTML = `<div class="cst-stage"></div>
   <div class="cst-load">Allumage des étoiles…</div>
   <div class="cst-top glass"><h2>✦ Constellation</h2><div class="cst-q"><input type="search" placeholder="Rechercher une notion, un chapitre…" aria-label="Rechercher" autocomplete="off"><ul class="cst-ac glass" role="listbox"></ul></div><button class="cst-x" title="Revenir au site (Échap)" aria-label="Fermer">✕</button></div>
-  <div class="cst-leg glass">${Object.entries(SEMC).map(([s, c]) => `<span style="color:${c}"><i></i><span style="color:#e6f1ff">${s}</span></span>`).join('')}<span><b></b>prérequis</span><span><b style="background:#ffbe78;box-shadow:0 0 6px #ffbe78"></b>outil commun</span></div>
+  <div class="cst-leg glass">${Object.entries(SEMC).map(([s, c]) => `<span style="color:${c}"><i></i><span style="color:#e6f1ff">${SEMNOM[s] || s}</span></span>`).join('')}<span><b></b>prérequis</span><span><b style="background:#ffbe78;box-shadow:0 0 6px #ffbe78"></b>outil commun</span></div>
   <div class="cst-sty glass" role="radiogroup" aria-label="Ambiance">${STYLES.map(([k, t]) => `<button data-sty="${k}" title="Ambiance ${t}">${t}</button>`).join('')}</div>
   <div class="cst-hint">Glisser : tourner · molette / pincer : zoom · clic : explorer<br><span style="opacity:.7">Images : ESA/Webb, NASA &amp; CSA · textures Solar System Scope (CC BY 4.0)</span></div>
   <div class="cst-lbs"></div><aside class="cst-pn glass" aria-live="polite"></aside>`;
@@ -119,7 +120,7 @@ async function construire(cfg) {
   $('.cst-x').onclick = fermer;
 
   let data, libs;
-  try { [data, libs] = await Promise.all([cfg.data ? Promise.resolve(cfg.data) : fetch('graphe.json?v=3').then((r) => r.json()), LIBS()]); }
+  try { [data, libs] = await Promise.all([cfg.data ? Promise.resolve(cfg.data) : fetch('graphe.json?v=4').then((r) => r.json()), LIBS()]); }
   catch (e) { $('.cst-load').textContent = 'Connexion nécessaire pour la vue 3D.'; return { show }; }
   const [{ default: ForceGraph3D }, THREE, { UnrealBloomPass }, { Line2 }, { LineMaterial }, { LineGeometry }] = libs;
 
@@ -136,8 +137,8 @@ async function construire(cfg) {
   // chaque semestre = une constellation, à distance des autres (parcours en arc S1 -> S6)
   // spirale en 3D : chaque semestre tourne de 75° et monte d'un étage (S1 en bas, S6 en haut)
   // S1, S2, S3 (le gros du volume horaire) au cœur de la spirale ; S4 et S6, plus courts, en périphérie et en petit
-  const POIDS = { S1: 1, S2: 1, S3: 1, S4: .62, S6: .55 };
-  const ANC0 = { S1: [-150, -110, 60], S2: [70, -30, 150], S3: [130, 70, -80], S4: [-20, 160, -150], S6: [-190, 175, -30] };
+  const POIDS = { S1: 1, S2: 1, S3: 1, S4: .62, S6: .55, C: .62, L: .78 };
+  const ANC0 = { S1: [-150, -110, 60], S2: [70, -30, 150], S3: [130, 70, -80], S4: [-20, 160, -150], S6: [-190, 175, -30], C: [-265, -150, -40], L: [-175, -215, -130] }; // C et L : mise à niveau collège / lycée, sous S1
   const ANC = Object.fromEntries(Object.entries(ANC0).map(([k, v]) => [k, v.map((x) => x * .82)])); // rapprochées de 18 %
   const ancre = (k) => { let ns = []; const f = (al) => { for (const n of ns) { const a = ANC[n.sem]; if (!a) continue; const kk = (n.type === 'chapitre' ? k : k * .45) * al; n.vx += (a[0] - n.x) * kk; n.vy += (a[1] - n.y) * kk; n.vz += (a[2] - n.z) * kk; } }; f.initialize = (x) => { ns = x; }; return f; };
   const R0 = { semestre: 9, chapitre: 8.5, notion: 3.6 }; const rOf = (n) => R0[n.type] * (POIDS[n.sem] || 1);
@@ -453,8 +454,8 @@ async function construire(cfg) {
     const pn = $('.cst-pn'); if (!sel) { pn.classList.remove('on'); return; }
     const n = sel, col = SEMC[n.sem] || '#7df9ff'; const nb = n.nb || {};
     const T = { semestre: 'Semestre', chapitre: 'Chapitre', notion: 'Notion' }[n.type];
-    const cnt = cfg.compteurs ? cfg.compteurs(n) : n.type === 'semestre' ? [[nb.chap, 'chapitres'], [nb.notions, 'notions']] : [[nb.n1 ?? 0, 'questions N1'], [nb.n2 ?? 0, 'automatismes N2 · nombres variables'], [nb.n3 ?? 0, 'exercices N3']];
-    const btns = cfg.boutons ? cfg.boutons(n) : [['Ouvrir le cours', () => allerA(n.cours)], ['Lancer les exercices', () => allerA(n.exos)]];
+    const cnt = n.bientot ? [] : cfg.compteurs ? cfg.compteurs(n) : n.type === 'semestre' ? [[nb.chap, 'chapitres'], [nb.notions, 'notions']] : [[nb.n1 ?? 0, 'questions N1'], [nb.n2 ?? 0, 'automatismes N2 · nombres variables'], [nb.n3 ?? 0, 'exercices N3']];
+    const btns = n.bientot ? [] : cfg.boutons ? cfg.boutons(n) : [['Ouvrir le cours', () => allerA(n.cours)], ['Lancer les exercices', () => allerA(n.exos)]];
     const relChap = (c) => { // liens des notions du chapitre vers d'autres chapitres, regroupés
       const G0 = groupe(c); const av = [], ap = [];
       for (const l of data.links) { if (l.type === 'constellation' || l.type === 'hierarchie') continue; const s = byId.get(l.source.id ?? l.source), t = byId.get(l.target.id ?? l.target);
@@ -467,7 +468,7 @@ async function construire(cfg) {
     pn.innerHTML = `<button class="px" aria-label="Fermer le panneau">✕</button><span class="cst-badge" style="color:${col}">${esc(n.semLabel || n.sem)}</span><span class="cst-type">${T}</span>
       <h3>${esc(n.label)}</h3><div class="sub">${esc(n.type === 'notion' ? n.chapLabel : n.type === 'semestre' ? n.sub : (nb.notions || 0) + ' notions')}</div>
       <div class="cst-cnt" style="grid-template-columns:repeat(${cnt.length},1fr)">${cnt.map(([v, t]) => `<div><b>${v ?? 0}</b><span>${t}</span></div>`).join('')}</div>
-      <div class="cst-act">${btns.map(([t], i) => `<button class="cst-btn${i ? ' b2' : ''}" data-b="${i}"${i ? '' : ` style="--c:${col}"`}>${esc(t)}</button>`).join('')}</div>
+      <div class="cst-act">${n.bientot ? '<p style="opacity:.75;margin:0">Fiche en préparation.</p>' : ''}${btns.map(([t], i) => `<button class="cst-btn${i ? ' b2' : ''}" data-b="${i}"${i ? '' : ` style="--c:${col}"`}>${esc(t)}</button>`).join('')}</div>
       <div class="cst-rel">${n.type === 'chapitre' ? relChap(n) : rel(inc.get(n.id), 's', "S'appuie sur") + rel(out.get(n.id), 't', 'Sert pour')}${kids.length ? '<h4>' + (n.type === 'semestre' ? 'Chapitres' : 'Notions') + '</h4>' + kids.map((o) => `<button data-go="${esc(o.id)}">${esc(o.label)}</button>`).join('') : ''}</div>`;
     pn.classList.add('on'); pn.onclick = () => root.classList.remove('visite');
     pn.querySelector('.px').onclick = () => { arreterVisite(); sel = null; panneau(); majSurbrillance(); };

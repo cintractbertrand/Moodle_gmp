@@ -145,7 +145,8 @@ def main():
     chapters, _ = json.JSONDecoder().raw_decode(s[i:])
     m = re.search(r'const MASQUES=(\[.*?\]);', s)
     masques = set(json.loads(m.group(1))) if m else set()
-    chapters = [c for c in chapters if c['n'] not in masques]
+    chapters_m = [c for c in chapters if c['n'].startswith('M')]  # mise à niveau : traitée par mn_graphe.py
+    chapters = [c for c in chapters if c['n'] not in masques and not c['n'].startswith('M')]
 
     nodes, links, ids = [], [], set()
     sem_of = lambda n: next(x for x in SEM if x[2] <= n <= x[3])
@@ -182,6 +183,14 @@ def main():
             o['fiches'] = max(o['fiches'], d['fiches'])
             if rang[typ] > rang.get(o['type'], 0): o['type'] = typ
     for o in par.values(): links.append(o)
+    # Mise à niveau : constellations Collège (C) et Lycée (L), liens entre thèmes et vers les chapitres 01-17
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mn_graphe
+    mn_nodes, mn_links = mn_graphe.noeuds_liens(chapters_m)
+    nodes += mn_nodes; links += mn_links
+    for a, b, typ, why in mn_graphe.SITE:
+        if b in ids: links.append({'source': a, 'target': b, 'type': typ, 'why': why, 'preuve': 0, 'fiches': 0})
+        else: bad.append((a, b))
     json.dump({'version': 2, 'nodes': nodes, 'links': links}, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     n = lambda t: sum(l['type'] == t for l in links)
     print('%d nœuds, %d liens (%d prérequis, %d outils) -> %s' % (len(nodes), len(links), n(P), n(O), OUT))
