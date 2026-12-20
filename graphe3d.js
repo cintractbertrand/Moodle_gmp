@@ -344,18 +344,18 @@ async function construire(cfg) {
     for (const l of data.links) { if (l.type === 'constellation') continue; const s = l.source.id ?? l.source, t = l.target.id ?? l.target;
       if (G0.has(s) || G0.has(t)) { hiL.add(l); hiN.add(byId.get(s)); hiN.add(byId.get(t)); } } }
   function linkColor(l) { const on = hiL.has(l), any = hiN.size > 0;
-    if (l.type === 'constellation') return hexA(SEMC[l.source.sem || byId.get(l.source)?.sem] || '#8fa8ff', any ? .45 : .7);
+    if (l.type === 'constellation') return hexA(SEMC[l.source.sem || byId.get(l.source)?.sem] || '#8fa8ff', any ? .25 : .7);
     const dx = hov && hov !== sel; // survol : liens allumés en teinte plus douce qu'au clic
-    if (l.type === 'prerequis') return `rgba(${PAL.pre},${on ? (dx ? .38 : .75) : any ? (lMN(l) ? .3 : .16) : lMN(l) ? .85 : .4})`;
-    if (l.type === 'outil') return `rgba(${PAL.out},${on ? (dx ? .35 : .7) : any ? (lMN(l) ? .26 : .12) : lMN(l) ? .7 : .22})`;
-    const c = SEMC[(l.source.sem || byId.get(l.source)?.sem)] || '#8fa8ff'; if (l.niveau === 'semestre') return any ? 'rgba(255,255,255,.04)' : 'rgba(220,230,255,.16)'; return on ? (dx ? hexA(c, .5) : c) : any ? (lMN(l) ? 'rgba(120,140,190,.2)' : 'rgba(120,140,190,.08)') : hexA(c, .22); }
+    if (l.type === 'prerequis') return `rgba(${PAL.pre},${on ? (dx ? .38 : .75) : any ? (lMN(l) ? .3 : .12) : lMN(l) ? .85 : .4})`;
+    if (l.type === 'outil') return `rgba(${PAL.out},${on ? (dx ? .35 : .7) : any ? (lMN(l) ? .25 : .1) : lMN(l) ? .7 : .22})`;
+    const c = SEMC[(l.source.sem || byId.get(l.source)?.sem)] || '#8fa8ff'; if (l.niveau === 'semestre') return any ? 'rgba(255,255,255,.04)' : 'rgba(220,230,255,.16)'; return on ? (dx ? hexA(c, .5) : c) : any ? 'rgba(120,140,190,.14)' : hexA(c, .22); }
   function linkWidth(l) { return lMN(l) && !EP[l.type] ? .7 : 0; } // liens entre notions : filaments fins
   // liens de structure : rubans plats d'épaisseur constante à l'écran (pas de tubes), plus épais entre chapitres
   function linkObj(l) {
     if (!EP[l.type]) return null;
     const geo = new LineGeometry(); geo.setPositions(new Array(13 * 3).fill(0));
     const mat = new LineMaterial({ color: new THREE.Color(SEMC[byId.get(l.source.id ?? l.source)?.sem] || '#8fa8ff'), linewidth: EP[l.type] * (lMN(l) ? 1.5 : 1) * (mob ? .8 : 1), transparent: true, opacity: opRuban(l), depthWrite: false });
-    mat.resolution.set(innerWidth, innerHeight); const o = new Line2(geo, mat); o.frustumCulled = false; l.__lm = mat; rubans.push(mat); return o;
+    mat.resolution.set(innerWidth, innerHeight); const o = new Line2(geo, mat); o.frustumCulled = false; l.__lm = mat; l.__lo = o; rubans.push(mat); return o;
   }
   function linkPos(o, { start, end }, l) {
     if (!l.__lm) return false; // laisser 3d-force-graph placer les autres liens
@@ -366,7 +366,7 @@ async function construire(cfg) {
     o.geometry.setPositions(P); return true;
   }
   function opRuban(l) { const any = hiN.size > 0; const on = l.type === 'hierarchie' ? hiL.has(l) : (hiN.has(byId.get(l.source.id ?? l.source)) && hiN.has(byId.get(l.target.id ?? l.target)));
-    return any ? (on ? (hov && hov !== sel ? .45 : .85) : lMN(l) ? .4 : .2) : (l.type === 'constellation' ? .75 : lMN(l) ? .9 : .45); }
+    return any ? (on ? (hov && hov !== sel ? .45 : .85) : (l.type === 'hierarchie' ? .32 : .2) * (lMN(l) ? 1.6 : 1)) : (l.type === 'constellation' ? .75 : lMN(l) ? .9 : .45); }
   function majRubans() { for (const l of data.links) if (l.__lm) l.__lm.opacity = opRuban(l); }
   function partN(l) { return l.type === 'hierarchie' || l.type === 'constellation' ? 0 : hiL.has(l) ? (l.type === 'prerequis' ? 3 : 2) : hiN.size ? 0 : (l.type === 'prerequis' ? 1 : 0); } // au repos : une étincelle par prérequis
   function partV(l) { return hiL.has(l) ? .006 : .0025; }
@@ -392,8 +392,10 @@ async function construire(cfg) {
   function majSurbrillance() {
     voisinage(hov || sel); const any = hiN.size > 0;
     for (const n of data.nodes) if (n.__mats) n.__mats.forEach((m, i) => { const v = !any || hiN.has(n) ? n.__base[i] : n.__base[i] * .3; if (m.uniforms) m.uniforms.o.value = v; else m.opacity = v; });
-    G.linkColor(linkColor).linkWidth(linkWidth).linkDirectionalParticles(partN).linkDirectionalParticleSpeed(partV).linkDirectionalParticleWidth(partW); majRubans();
+    G.linkColor(linkColor).linkWidth(linkWidth).linkDirectionalParticles(partN).linkDirectionalParticleSpeed(partV).linkDirectionalParticleWidth(partW); replacerRubans(); majRubans(); requestAnimationFrame(() => { replacerRubans(); majRubans(); setTimeout(() => { replacerRubans(); majRubans(); }, 150); });
   }
+  // le moteur est arrêté : les rubans recréés par le rafraîchissement doivent être repositionnés à la main
+  function replacerRubans() { for (const l of data.links) if (l.__lo && l.source.x !== undefined) linkPos(l.__lo, { start: l.source, end: l.target }, l); }
 
   // ---------- caméra cinématique ----------
   function cadrerTout(ms) { // vue en biais, en surplomb, qui contient toute la spirale
