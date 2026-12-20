@@ -248,7 +248,7 @@ def q_eq():
 
 # ---------------------------------------------------------------- chapitres du site (seuls les thèmes construits)
 def chapitres():
-    import mn_contenu2 as D, mn_contenu3 as E
+    import mn_contenu2 as D, mn_contenu3 as E, mn_contenu4 as F
     return [
      {"n": "M1", "t": "Calcul algébrique", "themes": [
         {"title": "Fractions : simplifier, additionner, multiplier, diviser", "html": FICHE_FRAC, "q": q_frac()},
@@ -266,6 +266,14 @@ def chapitres():
      {"n": "M4", "t": "Trigonométrie", "themes": [
         {"title": "Cercle trigonométrique, radians et valeurs remarquables", "html": E.FICHE_TRI, "q": E.q_tri()},
         {"title": "Formules d'addition, de duplication et de linéarisation", "html": E.FICHE_FOR, "q": E.q_for()}]},
+     {"n": "M5", "t": "Vecteurs et géométrie repérée", "themes": [
+        {"title": "Vecteurs, coordonnées, normes et colinéarité", "html": F.FICHE_VEC, "q": F.q_vec()},
+        {"title": "Droites : équations, parallélisme, intersection", "html": F.FICHE_DRO, "q": F.q_dro()},
+        {"title": "Produit scalaire et orthogonalité", "html": F.FICHE_PS, "q": F.q_ps()}]},
+     {"n": "M6", "t": "Exponentielle, logarithme, primitives", "themes": [
+        {"title": "Fonction exponentielle", "html": F.FICHE_EXP, "q": F.q_exp()},
+        {"title": "Logarithme népérien", "html": F.FICHE_LN, "q": F.q_ln()},
+        {"title": "Primitives et intégrales simples", "html": F.FICHE_PRIM, "q": F.q_prim()}]},
     ]
 
 # ---------------------------------------------------------------- test de positionnement (th = thème, to = notion de la constellation)
