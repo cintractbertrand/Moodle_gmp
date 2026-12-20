@@ -32,7 +32,7 @@ def main():
         if not th or b not in lib: continue
         if not any(x[0] == '#c' + th for x in pre.get(b, [])): pre.setdefault(b, []).append(['#c' + th, mnlab['c' + th], why])
         if not any(x[0] == '#' + b for x in sert.get('c' + th, [])): sert.setdefault('c' + th, []).append(['#' + b, lib[b], why])
-    data = {'test': C.TEST, 'th': C.TH, 'not': notions, 'pre': pre, 'sert': sert}
+    data = {'test': C.TEST, 'th': C.TH, 'not': notions, 'pre': pre, 'sert': sert, 'err': {'c' + k: v for k, v in __import__('mn_erreurs').ERR.items()}}
     ligne = 'const MN_DATA=' + js(data) + ';'
     if re.search(r'^const MN_DATA=.*$', s, re.M): s = re.sub(r'^const MN_DATA=.*$', lambda m: ligne, s, count=1, flags=re.M)
     else:
