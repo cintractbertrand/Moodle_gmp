@@ -248,7 +248,7 @@ def q_eq():
 
 # ---------------------------------------------------------------- chapitres du site (seuls les thèmes construits)
 def chapitres():
-    import mn_contenu2 as D
+    import mn_contenu2 as D, mn_contenu3 as E
     return [
      {"n": "M1", "t": "Calcul algébrique", "themes": [
         {"title": "Fractions : simplifier, additionner, multiplier, diviser", "html": FICHE_FRAC, "q": q_frac()},
@@ -259,6 +259,13 @@ def chapitres():
         {"title": "Équation du second degré", "html": D.FICHE_SD, "q": D.q_sd()},
         {"title": "Signe d'une expression et inéquations", "html": D.FICHE_SG, "q": D.q_sg()},
         {"title": "Systèmes de deux équations", "html": D.FICHE_SY, "q": D.q_sy()}]},
+     {"n": "M3", "t": "Fonctions et dérivées", "themes": [
+        {"title": "Fonctions de référence, droites et domaines", "html": E.FICHE_FR, "q": E.q_fr()},
+        {"title": "Dériver : formules, règles et tangente", "html": E.FICHE_DER, "q": E.q_der()},
+        {"title": "Variations et lecture de courbe", "html": E.FICHE_VAR, "q": E.q_var()}]},
+     {"n": "M4", "t": "Trigonométrie", "themes": [
+        {"title": "Cercle trigonométrique, radians et valeurs remarquables", "html": E.FICHE_TRI, "q": E.q_tri()},
+        {"title": "Formules d'addition, de duplication et de linéarisation", "html": E.FICHE_FOR, "q": E.q_for()}]},
     ]
 
 # ---------------------------------------------------------------- test de positionnement (th = thème, to = notion de la constellation)

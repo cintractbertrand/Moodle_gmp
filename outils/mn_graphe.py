@@ -5,7 +5,9 @@ Utilisé par graphe_json.py (graphe.json) et mise_a_niveau.py (prérequis dans l
 SEMLAB = {'C': 'Mise à niveau · Collège', 'L': 'Mise à niveau · Lycée'}
 # notion de la constellation -> thème du site déjà écrit (les autres : « fiche en préparation »)
 CONSTRUIT = {'mC1a': 'M1t1', 'mC1b': 'M1t2', 'mL1b': 'M1t2', 'mC2a': 'M1t3', 'mL1a': 'M1t3',
-             'mC2b': 'M2t1', 'mL2a': 'M2t2', 'mL2b': 'M2t3', 'mL2c': 'M2t4'}
+             'mC2b': 'M2t1', 'mL2a': 'M2t2', 'mL2b': 'M2t3', 'mL2c': 'M2t4',
+             'mC3a': 'M3t1', 'mL3a': 'M3t1', 'mL3b': 'M3t2', 'mC3b': 'M3t3', 'mL3c': 'M3t3',
+             'mC4b': 'M4t1', 'mL4a': 'M4t1', 'mL4b': 'M4t1', 'mL4c': 'M4t2'}
 
 # (id chapitre, semestre, titre, [(id notion, titre)])
 CHAPS = [
