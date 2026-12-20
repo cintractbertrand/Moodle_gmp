@@ -8,7 +8,8 @@ CONSTRUIT = {'mC1a': 'M1t1', 'mC1b': 'M1t2', 'mL1b': 'M1t2', 'mC2a': 'M1t3', 'mL
              'mC2b': 'M2t1', 'mL2a': 'M2t2', 'mL2b': 'M2t3', 'mL2c': 'M2t4',
              'mC3a': 'M3t1', 'mL3a': 'M3t1', 'mL3b': 'M3t2', 'mC3b': 'M3t3', 'mL3c': 'M3t3',
              'mC4b': 'M4t1', 'mL4a': 'M4t1', 'mL4b': 'M4t1', 'mL4c': 'M4t2',
-             'mL5a': 'M5t1', 'mL5b': 'M5t2', 'mL5c': 'M5t3', 'mL6a': 'M6t1', 'mL6b': 'M6t2', 'mL6c': 'M6t3'}
+             'mL5a': 'M5t1', 'mL5b': 'M5t2', 'mL5c': 'M5t3', 'mL6a': 'M6t1', 'mL6b': 'M6t2', 'mL6c': 'M6t3',
+             'mC1c': 'M7t1', 'mC2c': 'M7t2', 'mL1c': 'M7t3', 'mC4a': 'M7t4', 'mC4c': 'M7t5'}
 
 # (id chapitre, semestre, titre, [(id notion, titre)])
 CHAPS = [

@@ -248,7 +248,7 @@ def q_eq():
 
 # ---------------------------------------------------------------- chapitres du site (seuls les thèmes construits)
 def chapitres():
-    import mn_contenu2 as D, mn_contenu3 as E, mn_contenu4 as F
+    import mn_contenu2 as D, mn_contenu3 as E, mn_contenu4 as F, mn_contenu5 as G
     return [
      {"n": "M1", "t": "Calcul algébrique", "themes": [
         {"title": "Fractions : simplifier, additionner, multiplier, diviser", "html": FICHE_FRAC, "q": q_frac()},
@@ -274,6 +274,12 @@ def chapitres():
         {"title": "Fonction exponentielle", "html": F.FICHE_EXP, "q": F.q_exp()},
         {"title": "Logarithme népérien", "html": F.FICHE_LN, "q": F.q_ln()},
         {"title": "Primitives et intégrales simples", "html": F.FICHE_PRIM, "q": F.q_prim()}]},
+     {"n": "M7", "t": "Compléments du collège", "themes": [
+        {"title": "Proportionnalité et pourcentages", "html": G.FICHE_PROP, "q": G.q_prop()},
+        {"title": "Mettre un problème en équation", "html": G.FICHE_MEQ, "q": G.q_meq()},
+        {"title": "Fractions avec des lettres", "html": G.FICHE_FL, "q": G.q_fl()},
+        {"title": "Pythagore et Thalès", "html": G.FICHE_PT, "q": G.q_pt()},
+        {"title": "Aires et volumes", "html": G.FICHE_AV, "q": G.q_av()}]},
     ]
 
 # ---------------------------------------------------------------- test de positionnement (th = thème, to = notion de la constellation)
