@@ -140,7 +140,8 @@ async function construire(cfg) {
   const POIDS = { S1: 1, S2: 1, S3: 1, S4: .62, S6: .55, C: .62, L: .78 };
   const ANC0 = { S1: [-150, -110, 60], S2: [70, -30, 150], S3: [130, 70, -80], S4: [-20, 160, -150], S6: [-190, 175, -30], C: [-265, -150, -40], L: [-175, -215, -130] }; // C et L : mise à niveau collège / lycée, sous S1
   const ANC = Object.fromEntries(Object.entries(ANC0).map(([k, v]) => [k, v.map((x) => x * .82)])); // rapprochées de 18 %
-  const ancre = (k) => { let ns = []; const f = (al) => { for (const n of ns) { const a = ANC[n.sem]; if (!a) continue; const kk = (n.type === 'chapitre' ? k : k * .45) * al; n.vx += (a[0] - n.x) * kk; n.vy += (a[1] - n.y) * kk; n.vz += (a[2] - n.z) * kk; } }; f.initialize = (x) => { ns = x; }; return f; };
+  const MN = (n) => n && (n.sem === 'C' || n.sem === 'L'); const lMN = (l) => MN(l.source) || MN(l.target) || MN(byId.get(l.source)) || MN(byId.get(l.target)); // mise à niveau : constellations resserrées, fils renforcés
+  const ancre = (k) => { let ns = []; const f = (al) => { for (const n of ns) { const a = ANC[n.sem]; if (!a) continue; const kk = (n.type === 'chapitre' ? k : k * .45) * (MN(n) ? 2.2 : 1) * al; n.vx += (a[0] - n.x) * kk; n.vy += (a[1] - n.y) * kk; n.vz += (a[2] - n.z) * kk; } }; f.initialize = (x) => { ns = x; }; return f; };
   const R0 = { semestre: 9, chapitre: 8.5, notion: 3.6 }; const rOf = (n) => R0[n.type] * (POIDS[n.sem] || 1);
 
   // ---------- scène ----------
@@ -162,8 +163,8 @@ async function construire(cfg) {
     .onNodeClick((n) => choisir(n, true))
     .onBackgroundClick(() => { arreterVisite(); if (sel) { sel = null; panneau(); majSurbrillance(); } });
   const ctr = () => G.controls();
-  G.d3Force('charge').strength((n) => n.type === 'notion' ? -22 : -75);
-  G.d3Force('link').distance((l) => l.type === 'hierarchie' ? 18 : l.type === 'constellation' ? 70 : 120).strength((l) => l.type === 'hierarchie' ? .9 : l.type === 'constellation' ? .05 : l.type === 'prerequis' ? .012 : .006);
+  G.d3Force('charge').strength((n) => MN(n) ? (n.type === 'notion' ? -9 : -30) : n.type === 'notion' ? -22 : -75);
+  G.d3Force('link').distance((l) => lMN(l) ? (l.type === 'hierarchie' ? 11 : l.type === 'constellation' ? 42 : 55) : l.type === 'hierarchie' ? 18 : l.type === 'constellation' ? 70 : 120).strength((l) => lMN(l) && l.type !== 'hierarchie' ? .03 : l.type === 'hierarchie' ? .9 : l.type === 'constellation' ? .05 : l.type === 'prerequis' ? .012 : .006);
   G.d3Force('ancre', ancre(.09));
   G.renderer().setPixelRatio(Math.min(devicePixelRatio || 1, mob ? 1.5 : 2));
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), mob ? .65 : .8, .35, .45);
@@ -345,15 +346,15 @@ async function construire(cfg) {
   function linkColor(l) { const on = hiL.has(l), any = hiN.size > 0;
     if (l.type === 'constellation') return hexA(SEMC[l.source.sem || byId.get(l.source)?.sem] || '#8fa8ff', any ? .25 : .7);
     const dx = hov && hov !== sel; // survol : liens allumés en teinte plus douce qu'au clic
-    if (l.type === 'prerequis') return `rgba(${PAL.pre},${on ? (dx ? .38 : .75) : any ? .08 : .4})`;
-    if (l.type === 'outil') return `rgba(${PAL.out},${on ? (dx ? .35 : .7) : any ? .05 : .22})`;
+    if (l.type === 'prerequis') return `rgba(${PAL.pre},${on ? (dx ? .38 : .75) : any ? .08 : lMN(l) ? .85 : .4})`;
+    if (l.type === 'outil') return `rgba(${PAL.out},${on ? (dx ? .35 : .7) : any ? .05 : lMN(l) ? .7 : .22})`;
     const c = SEMC[(l.source.sem || byId.get(l.source)?.sem)] || '#8fa8ff'; if (l.niveau === 'semestre') return any ? 'rgba(255,255,255,.04)' : 'rgba(220,230,255,.16)'; return on ? (dx ? hexA(c, .5) : c) : any ? 'rgba(120,140,190,.05)' : hexA(c, .22); }
-  function linkWidth() { return 0; } // liens entre notions : filaments fins
+  function linkWidth(l) { return lMN(l) && !EP[l.type] ? .7 : 0; } // liens entre notions : filaments fins
   // liens de structure : rubans plats d'épaisseur constante à l'écran (pas de tubes), plus épais entre chapitres
   function linkObj(l) {
     if (!EP[l.type]) return null;
     const geo = new LineGeometry(); geo.setPositions(new Array(13 * 3).fill(0));
-    const mat = new LineMaterial({ color: new THREE.Color(SEMC[byId.get(l.source.id ?? l.source)?.sem] || '#8fa8ff'), linewidth: EP[l.type] * (mob ? .8 : 1), transparent: true, opacity: opRuban(l), depthWrite: false });
+    const mat = new LineMaterial({ color: new THREE.Color(SEMC[byId.get(l.source.id ?? l.source)?.sem] || '#8fa8ff'), linewidth: EP[l.type] * (lMN(l) ? 1.5 : 1) * (mob ? .8 : 1), transparent: true, opacity: opRuban(l), depthWrite: false });
     mat.resolution.set(innerWidth, innerHeight); const o = new Line2(geo, mat); o.frustumCulled = false; l.__lm = mat; rubans.push(mat); return o;
   }
   function linkPos(o, { start, end }, l) {
@@ -365,7 +366,7 @@ async function construire(cfg) {
     o.geometry.setPositions(P); return true;
   }
   function opRuban(l) { const any = hiN.size > 0; const on = l.type === 'hierarchie' ? hiL.has(l) : (hiN.has(byId.get(l.source.id ?? l.source)) && hiN.has(byId.get(l.target.id ?? l.target)));
-    return any ? (on ? (hov && hov !== sel ? .45 : .85) : .08) : (l.type === 'constellation' ? .75 : .45); }
+    return any ? (on ? (hov && hov !== sel ? .45 : .85) : .08) : (l.type === 'constellation' ? .75 : lMN(l) ? .9 : .45); }
   function majRubans() { for (const l of data.links) if (l.__lm) l.__lm.opacity = opRuban(l); }
   function partN(l) { return l.type === 'hierarchie' || l.type === 'constellation' ? 0 : hiL.has(l) ? (l.type === 'prerequis' ? 3 : 2) : hiN.size ? 0 : (l.type === 'prerequis' ? 1 : 0); } // au repos : une étincelle par prérequis
   function partV(l) { return hiL.has(l) ? .006 : .0025; }
