@@ -20,7 +20,7 @@ def main():
     s = s[:i] + js(mn + chs) + ';' + s[j:]
     # animations
     i = s.index('const LESSONS=') + len('const LESSONS='); j = s.index('\n', i)
-    L = json.loads(s[i:j].rstrip(';')); L.update(C.LESSONS); L.update(__import__('mn_contenu2').LESSONS2)
+    L = json.loads(s[i:j].rstrip(';')); L.update(C.LESSONS); L.update(__import__('mn_contenu2').LESSONS2); L.update(__import__('mn_anim').LESSONS5)
     s = s[:i] + js(L) + ';' + s[j:]
     # données de la mise à niveau
     mnlab = {'cM%st%d' % (c['n'][1:], k + 1): t['title'] for c in mn for k, t in enumerate(c['themes'])}

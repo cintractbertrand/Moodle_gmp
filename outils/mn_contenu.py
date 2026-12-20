@@ -248,6 +248,9 @@ def q_eq():
 
 # ---------------------------------------------------------------- chapitres du site (seuls les thèmes construits)
 def chapitres():
+    return avec_animations(_chapitres())
+
+def _chapitres():
     import mn_contenu2 as D, mn_contenu3 as E, mn_contenu4 as F, mn_contenu5 as G
     return [
      {"n": "M1", "t": "Calcul algébrique", "themes": [
@@ -281,6 +284,16 @@ def chapitres():
         {"title": "Pythagore et Thalès", "html": G.FICHE_PT, "q": G.q_pt()},
         {"title": "Aires et volumes", "html": G.FICHE_AV, "q": G.q_av()}]},
     ]
+
+def avec_animations(chs):
+    import mn_anim as A
+    for c in chs:
+        for k, t in enumerate(c["themes"]):
+            a = A.ANIM.get((c["n"], k + 1))
+            if a and "data-lesson" not in t["html"]:
+                m = '<div class="lesson-mount" data-lesson="%s"></div>\n' % a
+                t["html"] = t["html"].replace("<h4>", m + "<h4>", 1)
+    return chs
 
 # ---------------------------------------------------------------- test de positionnement (th = thème, to = notion de la constellation)
 TH = {1: "Calcul", 2: "Équations et inéquations", 3: "Fonctions et dérivées", 4: "Trigonométrie", 5: "Vecteurs et géométrie repérée", 6: "Exponentielle, logarithme, primitives"}
