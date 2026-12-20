@@ -633,6 +633,7 @@ function go(c,j,k){
   if(k==="f"){
     const mnk="c"+ch.n+"t"+(j+1),mnl=(L,tt)=>`<div class="prereq${tt?"":" sert"}"><b>${tt?"Avant de commencer, revois :":"Où ça sert dans le cours :"}</b><ul>${L.map(x=>`<li><a href="${x[0]}">${x[1]}</a> <small>— ${x[2]}</small></li>`).join("")}</ul></div>`;
     pane.innerHTML=`<div class="fiche">${MN_DATA.pre[mnk]?mnl(MN_DATA.pre[mnk],1):""}${t.html}${MN_DATA.sert[mnk]?mnl(MN_DATA.sert[mnk],0):""}</div>`;
+    if(MN_DATA.pre[mnk])mnMini(pane,MN_DATA.pre[mnk]);
     pane.querySelectorAll(".lesson-mount").forEach(m=>mountLesson(m,m.dataset.lesson));
     const hs=[...pane.querySelectorAll("h4")];hs.forEach((h,i)=>h.id="s"+i);
     $("#toc").innerHTML="<h2>Sur cette page</h2>"+hs.map((h,i)=>`<a href="#s${i}" data-s="s${i}">${h.textContent}</a>`).join("");
@@ -678,6 +679,26 @@ function mnTest(){
   <div class="cta"><button id="mngo">Commencer le test →</button></div>`;
   $("#mngo").onclick=()=>{q(0,[]);scrollTo(0,0)};
 }
+
+/* mini-test de prérequis : une question par thème de mise à niveau cité dans l'encadré */
+function mnMini(pane,pre){
+  const box=pane.querySelector(".prereq");if(!box)return;
+  const items=pre.map(x=>{const m=/^#c(M\d+)t(\d+)$/.exec(x[0]);if(!m)return null;const ch=CHAPTERS.find(c=>c.n===m[1]),th=ch&&ch.themes[m[2]-1];if(!th)return null;
+    const qs=th.q.n1.filter(q=>q.type==="multichoice");return qs.length?{href:x[0],lab:x[1],qs}:null}).filter(Boolean).slice(0,3);
+  if(!items.length)return;
+  const b=document.createElement("p");b.innerHTML=`<button class="act ghost" type="button">Mini-test de prérequis (${items.length} question${items.length>1?"s":""})</button>`;box.appendChild(b);
+  b.firstChild.onclick=()=>{
+    b.remove();const z=document.createElement("div");box.appendChild(z);const rep=[];
+    const ask=i=>{
+      const it=items[i],q=it.qs[Math.floor(Math.random()*it.qs.length)],A=q.answers.map((a,k)=>k).sort(()=>Math.random()-.5);
+      z.innerHTML=`<p><small>Question ${i+1} / ${items.length}</small></p><div class="qt">${q.text}</div><div class="opts">${A.map(k=>`<button class="opt" type="button" data-k="${k}">${q.answers[k].t}</button>`).join("")}</div><p><button class="act ghost" type="button" id="mnmskip">Je ne sais pas</button></p>`;
+      const nx=ok=>{rep.push({it,q,ok});i<items.length-1?ask(i+1):fin()};
+      z.querySelectorAll(".opt").forEach(o=>o.onclick=()=>nx(q.answers[+o.dataset.k].f>0));
+      z.querySelector("#mnmskip").onclick=()=>nx(false);typeset(z)};
+    const fin=()=>{
+      const bad=rep.filter(r=>!r.ok);try{localStorage.setItem("gmp_mini",JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("gmp_mini")||"{}"),Object.fromEntries(rep.map(r=>[r.it.href,r.ok])))))}catch(e){}
+      z.innerHTML=bad.length?`<p><b>${rep.length-bad.length} / ${rep.length}.</b> À revoir avant ce chapitre :</p><ul>${bad.map(r=>`<li><a href="${r.it.href}">${r.it.lab}</a></li>`).join("")}</ul>`:`<p><b>${rep.length} / ${rep.length}. Les prérequis sont acquis : vous pouvez continuer.</b></p>`;typeset(z)};
+    ask(0)}}
 
 /* ---------- accueil ---------- */
 function home(){
