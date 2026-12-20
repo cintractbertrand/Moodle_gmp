@@ -23,8 +23,9 @@ def cloze(name, text, gfb, hints):
 def jeu(n, gen, seed):
     """n tirages distincts ; gen(rng) -> dict de valeurs ; renvoie {var: [valeurs]}"""
     rng = random.Random(seed); vus, out = set(), []
-    while len(out) < n:
-        d = gen(rng); k = tuple(sorted(d.items()))
+    essais = 0
+    while len(out) < n and essais < 3000:
+        essais += 1; d = gen(rng); k = tuple(sorted(d.items()))
         if k in vus: continue
         vus.add(k); out.append(d)
     return {v: [d[v] for d in out] for v in out[0]}
@@ -247,9 +248,17 @@ def q_eq():
 
 # ---------------------------------------------------------------- chapitres du site (seuls les thèmes construits)
 def chapitres():
+    import mn_contenu2 as D
     return [
-     {"n": "M1", "t": "Calcul : fractions", "themes": [{"title": "Fractions : simplifier, additionner, multiplier, diviser", "html": FICHE_FRAC, "q": q_frac()}]},
-     {"n": "M2", "t": "Équations et inéquations", "themes": [{"title": "Équations et inéquations du premier degré", "html": FICHE_EQ, "q": q_eq()}]},
+     {"n": "M1", "t": "Calcul algébrique", "themes": [
+        {"title": "Fractions : simplifier, additionner, multiplier, diviser", "html": FICHE_FRAC, "q": q_frac()},
+        {"title": "Puissances et racines carrées", "html": D.FICHE_POW, "q": D.q_pow()},
+        {"title": "Identités remarquables : développer et factoriser", "html": D.FICHE_ID, "q": D.q_id()}]},
+     {"n": "M2", "t": "Équations et inéquations", "themes": [
+        {"title": "Équations et inéquations du premier degré", "html": FICHE_EQ, "q": q_eq()},
+        {"title": "Équation du second degré", "html": D.FICHE_SD, "q": D.q_sd()},
+        {"title": "Signe d'une expression et inéquations", "html": D.FICHE_SG, "q": D.q_sg()},
+        {"title": "Systèmes de deux équations", "html": D.FICHE_SY, "q": D.q_sy()}]},
     ]
 
 # ---------------------------------------------------------------- test de positionnement (th = thème, to = notion de la constellation)

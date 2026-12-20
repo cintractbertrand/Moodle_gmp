@@ -20,7 +20,7 @@ def main():
     s = s[:i] + js(mn + chs) + ';' + s[j:]
     # animations
     i = s.index('const LESSONS=') + len('const LESSONS='); j = s.index('\n', i)
-    L = json.loads(s[i:j].rstrip(';')); L.update(C.LESSONS)
+    L = json.loads(s[i:j].rstrip(';')); L.update(C.LESSONS); L.update(__import__('mn_contenu2').LESSONS2)
     s = s[:i] + js(L) + ';' + s[j:]
     # données de la mise à niveau
     mnlab = {'cM%st%d' % (c['n'][1:], k + 1): t['title'] for c in mn for k, t in enumerate(c['themes'])}
@@ -30,8 +30,8 @@ def main():
     for a, b, typ, why in G.SITE:
         th = G.CONSTRUIT.get(a)
         if not th or b not in lib: continue
-        pre.setdefault(b, []).append(['#c' + th, mnlab['c' + th], why])
-        sert.setdefault('c' + th, []).append(['#' + b, lib[b], why])
+        if not any(x[0] == '#c' + th for x in pre.get(b, [])): pre.setdefault(b, []).append(['#c' + th, mnlab['c' + th], why])
+        if not any(x[0] == '#' + b for x in sert.get('c' + th, [])): sert.setdefault('c' + th, []).append(['#' + b, lib[b], why])
     data = {'test': C.TEST, 'th': C.TH, 'not': notions, 'pre': pre, 'sert': sert}
     ligne = 'const MN_DATA=' + js(data) + ';'
     if re.search(r'^const MN_DATA=.*$', s, re.M): s = re.sub(r'^const MN_DATA=.*$', lambda m: ligne, s, count=1, flags=re.M)
