@@ -589,7 +589,7 @@ const yinfo=Y=>{const cs=CHAPTERS.map((c,k)=>[c,k]).filter(([c])=>Y.f(c.n));retu
 function buildNav(){
   const nav=$("#nav"),st=nav.scrollTop;
   if(cc>=0)yopen.add(yearOf(CHAPTERS[cc]));
-  nav.innerHTML="<h2>Chapitres</h2><button class=\"chap\" id=\"mntestb\"><span class=\"n\">✓</span>Test de positionnement</button>"+YEARS.map(Y=>{
+  nav.innerHTML="<h2>Chapitres</h2><button class=\"chap\" id=\"mntestb\"><span class=\"n\">✓</span>Test de positionnement</button>"+"<button class=\"chap\" id=\"mnparb\"><span class=\"n\">➜</span>Mon parcours</button>"+YEARS.map(Y=>{
     const {cs,sub}=yinfo(Y);if(!cs.length)return"";
     const open=yopen.has(Y.y);
     return `<div class="yr${open?" open":""}"><button class="yh" data-y="${Y.y}" aria-expanded="${open}"><span class="yt">${Y.t}</span><span class="ys">${sub}</span><span class="yc" aria-hidden="true"></span></button>`+
@@ -597,6 +597,7 @@ function buildNav(){
       const on=k===cc;
       return `<button class="chap${on?" on":""}" data-c="${k}"><span class="n">${c.n}</span>${c.t}</button>`+(on?`<div class="themes">${c.themes.map((t,j)=>`<button data-t="${j}" class="${j===ct?"on":""}">${j+1}. ${t.title}</button>`).join("")}</div>`:"")}).join("")+`</div>`:"")+`</div>`}).join("");
   $("#mntestb").onclick=()=>{mnTest();scrollTo(0,0);document.body.classList.remove("menu")};
+  $("#mnparb").onclick=()=>{mnParcours();document.body.classList.remove("menu")};
   nav.querySelectorAll(".yh").forEach(b=>b.onclick=()=>{const y=+b.dataset.y;if(yopen.has(y))yopen.delete(y);else yopen.add(y);buildNav()});
   nav.querySelectorAll(".chap").forEach(b=>b.onclick=()=>{go(+b.dataset.c,0);scrollTo(0,0)});
   nav.querySelectorAll(".themes button").forEach(b=>b.onclick=()=>{go(cc,+b.dataset.t);scrollTo(0,0);document.body.classList.remove("menu")});
@@ -700,6 +701,26 @@ function mnMini(pane,pre){
       z.innerHTML=bad.length?`<p><b>${rep.length-bad.length} / ${rep.length}.</b> À revoir avant ce chapitre :</p><ul>${bad.map(r=>`<li><a href="${r.it.href}">${r.it.lab}</a></li>`).join("")}</ul>`:`<p><b>${rep.length} / ${rep.length}. Les prérequis sont acquis : vous pouvez continuer.</b></p>`;typeset(z)};
     ask(0)}}
 
+/* parcours guidé de mise à niveau : progression locale par thème, priorités issues du test de positionnement */
+function mnParcours(){
+  stopAll();cc=-1;ct=0;document.body.classList.remove("ishome");hist("#parcours");buildNav();$("#toc").innerHTML="";
+  let last=null;try{last=JSON.parse(localStorage.getItem("gmp_test")||"null")}catch(e){}
+  const T=MN_DATA.test,faible={};if(last&&last.rep)last.rep.forEach((r,i)=>{if(!r)faible[T[i].th]=(faible[T[i].th]||0)+1});
+  const L=[];CHAPTERS.forEach((c,ci)=>{if(!/^M/.test(c.n))return;const num=+c.n.slice(1);
+    c.themes.forEach((t,j)=>{const nq=["n1","n2","n3"].reduce((u,l)=>u+t.q[l].filter(q=>q.type!=="description").length,0);
+      const d=Object.keys(PROG).filter(k=>k.startsWith(c.n+"."+j+".")).length,p=nq?Math.min(100,Math.round(100*d/nq)):0;
+      L.push({ci,j,c,t,p,w:faible[num]||0,fait:p>=60})})});
+  const reste=L.filter(x=>!x.fait).sort((a,b)=>b.w-a.w||a.ci-b.ci||a.j-b.j),nf=L.length-reste.length;
+  const m=$("#main");
+  m.innerHTML=`<p class="crumb">Mise à niveau</p><h2 class="title">Mon parcours</h2>
+  <p class="lede">${last?"Les thèmes marqués « priorité » viennent de votre test de positionnement.":"Faites d'abord le test de positionnement pour repérer vos priorités, ou suivez les thèmes dans l'ordre."} Un thème est validé à 60 % de réussite. La progression est mémorisée sur cet appareil uniquement.</p>
+  <p><b>${nf} / ${L.length}</b> thèmes validés.</p>
+  <div class="cta">${reste.length?`<button id="mnpgo">Continuer : ${reste[0].t.title} →</button>`:"<b>Parcours terminé : bravo.</b>"} <button class="act ghost" id="mnpt" type="button">${last?"Refaire":"Faire"} le test de positionnement</button></div>
+  ${[...new Set(L.map(x=>x.ci))].map(ci=>{const c=CHAPTERS[ci];return `<h3 class="h3" style="margin-top:22px">${c.n} · ${c.t}</h3><div class="cgrid">${L.filter(x=>x.ci===ci).map(x=>`<button class="ccard" data-c="${x.ci}" data-j="${x.j}"><span class="ct">${x.fait?"✓ ":""}${x.t.title}</span><span class="cm">${x.w?"priorité · ":""}${x.p} %</span><span class="bar"><span style="width:${x.p}%;${x.w&&!x.fait?"background:#e8890c":""}"></span></span></button>`).join("")}</div>`}).join("")}`;
+  m.querySelectorAll(".ccard").forEach(b=>b.onclick=()=>{go(+b.dataset.c,+b.dataset.j,"f");scrollTo(0,0)});
+  const g=$("#mnpgo");if(g)g.onclick=()=>{go(reste[0].ci,reste[0].j,"f");scrollTo(0,0)};
+  $("#mnpt").onclick=()=>{mnTest();scrollTo(0,0)};typeset(m);scrollTo(0,0)}
+
 /* ---------- accueil ---------- */
 function home(){
   stopAll();cc=-1;ct=0;document.body.classList.add("ishome");
@@ -741,6 +762,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape")document.body.classList.remov
 $("#themebtn").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark"};
 function route(){
   if(location.hash==="#test"){mnTest();return}
+  if(location.hash==="#parcours"){mnParcours();return}
   const hm=/^#c([0-9M]\d)t(\d+)(n[123])?$/.exec(location.hash);let c0=0,t0=0,k0="f",okhash=false;
   if(hm){const k=CHAPTERS.findIndex(c=>c.n===hm[1]);if(k>=0&&CHAPTERS[k].themes[+hm[2]-1]){c0=k;t0=+hm[2]-1;if(hm[3])k0=hm[3];okhash=true}}
   if(okhash)go(c0,t0,k0);else home();
