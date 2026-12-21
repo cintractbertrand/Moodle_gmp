@@ -203,7 +203,7 @@ FICHE_EXP = r'''
 <ul>
 <li>\(e^{a+b}=e^a\,e^b\) ; \(e^{-a}=\dfrac1{e^a}\) ; \((e^a)^n=e^{na}\) ; \(e^0=1\).</li>
 <li>\(e^x>0\) pour tout réel \(x\) ; \(e^x\) est strictement croissante ; \((e^x)'=e^x\).</li>
-<li>\(e^a=e^b\iff a=b\) et \(e^a<e^b\iff a<b\).</li>
+<li>\(e^a=e^b\iff a=b\) et \(e^a\lt e^b\iff a\lt b\).</li>
 </ul></div>
 <h4>Méthode 1 : simplifier</h4>
 <div class="ex"><b>Exemple.</b>
@@ -235,7 +235,7 @@ def q_exp():
      M("EE07 Exposant négatif", r"\(e^{-x}=\)", r"\(\dfrac1{e^x}\)", [(r"\(-e^x\)", "\\(e^{-x}>0\\)."), (r"\(e^x\)", "Seulement si \\(x=0\\)."), (r"\(1-e^x\)", "Ce n'est pas la règle.")], "\\(e^{-a}=\\frac1{e^a}\\)."),
      M("EE08 Signe", r"\((x-2)\,e^x>0\) pour :", r"\(x>2\)", [(r"\(x<2\)", "\\(e^x>0\\), c'est \\(x-2\\) qui donne le signe."), (r"\(x>0\)", "Ce n'est pas \\(x\\) qui change de signe."), (r"tout réel", "Pour \\(x=0\\), \\(-2e^0<0\\).")], "le signe est celui de \\(x-2\\)."),
     ]
-    n2 = [rappel(r"<ul><li>\(e^a=e^b\iff a=b\) ; \(e^a<e^b\iff a<b\) ; \(e^x>0\).</li></ul>")]
+    n2 = [rappel(r"<ul><li>\(e^a=e^b\iff a=b\) ; \(e^a\lt e^b\iff a\lt b\) ; \(e^x>0\).</li></ul>")]
     def g1(r): return dict(a=r.randint(2, 6), b=r.randint(1, 8), c=r.randint(1, 9))
     n2.append(calc("EEXA1 Équation exponentielle", r"Résoudre \(e^{{a}x-{b}}=e^{{c}}\).", "({c}+{b})/{a}", jeu(40, g1, 161),
         r"\({a}x-{b}={c}\), donc \(x=\boxed{{=frac(({c}+{b})/{a})}}\).", ["Compare les exposants."]))
@@ -294,7 +294,7 @@ def q_ln():
      M("EL04 Exponentielle de logarithme", r"\(e^{\ln5}=\)", r"\(5\)", [(r"\(\ln5\)", "\\(e^{\\ln a}=a\\)."), (r"\(e^5\)", "\\(\\exp\\) et \\(\\ln\\) s'annulent."), (r"\(1\)", "\\(e^{\\ln5}=5\\).")], "\\(e^{\\ln a}=a\\)."),
      M("EL05 Équation", r"La solution de \(e^x=3\) est :", r"\(x=\ln3\)", [(r"\(x=3\)", "\\(e^3\\neq3\\)."), (r"\(x=e^3\)", "On applique \\(\\ln\\), pas \\(\\exp\\)."), (r"\(x=\dfrac3e\)", "\\(\\ln\\) est la réciproque.")], "\\(x=\\ln3\\)."),
      M("EL06 Domaine", r"Le domaine de \(\ln(2x-1)\) est :", r"\(\left]\dfrac12\,;+\infty\right[\)", [(r"\(\left[\dfrac12\,;+\infty\right[\)", "\\(\\ln0\\) n'existe pas."), (r"\(\left]0\,;+\infty\right[\)", "Il faut \\(2x-1>0\\)."), (r"\(\mathbb R\)", "Il faut \\(2x-1>0\\).")], "\\(2x-1>0\\)."),
-     M("EL07 Inéquation", r"\(\ln x>1\) pour :", r"\(x>e\)", [(r"\(x>1\)", "\\(\\ln1=0\\)."), (r"\(x>0\)", "\\(\\ln x\\) peut être négatif."), (r"\(x<e\)", "\\(\\ln\\) est croissante.")], "\\(\\ln x>\\ln e\\)."),
+     M("EL07 Inéquation", r"\(\ln x>1\) pour :", r"\(x>e\)", [(r"\(x>1\)", "\\(\\ln1=0\\)."), (r"\(x>0\)", "\\(\\ln x\\) peut être négatif."), (r"\(x\lt e\)", "\\(\\ln\\) est croissante.")], "\\(\\ln x>\\ln e\\)."),
      M("EL08 Somme", r"\(\ln(a+b)\) est égal à :", r"on ne peut pas simplifier", [(r"\(\ln a+\ln b\)", "C'est \\(\\ln(ab)\\)."), (r"\(\ln a\times\ln b\)", "Aucune règle ne donne cela."), (r"\(\ln(ab)\)", "C'est le produit, pas la somme.")], "il n'y a pas de formule pour une somme."),
     ]
     n2 = [rappel(r"<ul><li>\(\ln(ab)=\ln a+\ln b\) ; \(\ln(a^n)=n\ln a\) ; domaine : l'intérieur du \(\ln\) est strictement positif.</li></ul>")]
